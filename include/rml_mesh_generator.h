@@ -14,12 +14,9 @@ class RMeshGenerator
         //! Constructor.
         RMeshGenerator() {}
 
-        //! Generate volume mesh with the Range mesh generator.
-        static void generateRange(const RMeshInput &meshInput, RModel &model);
-
     public:
 
-        //! Generate volume mesh with a mesh generator selected by mesh input.
+        //! Generate volume mesh with the Range mesh generator.
         static void generate(const RMeshInput &meshInput, RModel &model);
 
         //! Generate volume mesh from triangulated surface.

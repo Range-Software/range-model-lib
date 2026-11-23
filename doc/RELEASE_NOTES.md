@@ -1,5 +1,15 @@
 ## Unreleased
 
+### Removed
+
+- **TetGen** is no longer used. `RTetGen` is removed and **RMeshGenerator**
+  always generates volume meshes with the Range mesh generator from
+  `range-element-lib`. **RMeshInput** no longer has `getGeneratorType()`,
+  `setGeneratorType()`, `getGeneratorName()`, `getOutputEdges()`,
+  `setOutputEdges()` or the TetGen input parameter accessors, and
+  `RModel::generateMeshTetGenInputParams()` is removed. The `TetGen` library is
+  no longer linked
+
 ### Improvements
 
 - Result-driven mesh sizes use spatial gradients of all variable components,

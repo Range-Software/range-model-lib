@@ -5,31 +5,17 @@
 
 #include <rbl_rvector.h>
 
-//! Generator of volume mesh.
-typedef enum _RMeshGeneratorType
-{
-    //! TetGen library.
-    R_MESH_GENERATOR_TETGEN = 0,
-    //! Range tetrahedral mesh generator (range-element-lib).
-    R_MESH_GENERATOR_RANGE,
-    R_MESH_GENERATOR_N_TYPES
-} RMeshGeneratorType;
-
 class RMeshInput
 {
 
     protected:
 
-        //! Mesh generator.
-        RMeshGeneratorType generatorType;
         //! Verbose output.
         bool verbose;
         //! Generate volume mesh.
         bool volumeMesh;
         //! Generate quality mesh.
         bool qualityMesh;
-        //! Output edges.
-        bool outputEdges;
         //! Reconstruct.
         bool reconstruct;
         //! Use size function.
@@ -48,11 +34,6 @@ class RMeshInput
         bool keepResults;
         //! Order of generated elements: 1 for linear, 2 for quadratic with nodes in the middle of edges.
         uint elementOrder;
-
-        //! Use provided TetGen mesh input line directly.
-        bool useTetGenInputParams;
-        //! TetGen input parameters.
-        QString tetGenInputParams;
 
     private:
 
@@ -73,15 +54,6 @@ class RMeshInput
         //! Assignment operator.
         RMeshInput & operator = ( const RMeshInput &meshInput );
 
-        //! Return mesh generator.
-        RMeshGeneratorType getGeneratorType(void) const;
-
-        //! Set mesh generator.
-        void setGeneratorType(RMeshGeneratorType generatorType);
-
-        //! Return name of a mesh generator.
-        static QString getGeneratorName(RMeshGeneratorType generatorType);
-
         //! Return verbose.
         bool getVerbose(void) const;
 
@@ -99,12 +71,6 @@ class RMeshInput
 
         //! Set generate quality mesh.
         void setQualityMesh(bool qualityMesh);
-
-        //! Return output edges.
-        bool getOutputEdges(void) const;
-
-        //! Set output edges.
-        void setOutputEdges(bool outputEdges);
 
         //! Return whether to reconstruct mesh.
         bool getReconstruct(void) const;
@@ -160,18 +126,6 @@ class RMeshInput
         //! Set order of generated elements, 1 (linear) or 2 (quadratic).
         //! Any other order is taken as the closest one of them.
         void setElementOrder(uint elementOrder);
-
-        //! Return whether to use TetGen input parameters directly.
-        bool getUseTetGenInputParams(void) const;
-
-        //! Set whether to use TetGen input parameters directly.
-        void setUseTetGenInputParams(bool useTetGenInputParams);
-
-        //! Return TetGen input parameters directly.
-        const QString &getTetGenInputParams(void) const;
-
-        //! Set TetGen input parameters directly.
-        void setTetGenInputParams(const QString &tetGenInputParams);
 
 };
 

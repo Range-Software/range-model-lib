@@ -913,9 +913,6 @@ class RModel : public RProblem, public RResults
         //! trimValueRatio controls saturation relative to the maximum gradient (0 to less than 1).
         RRVector generateMeshSizeFunction(const QSet<RVariableType> variableTypes, double minValue, double maxValue, double trimValueRatio) const;
 
-        //! Generate input parameters for TetGen mesh generator.
-        QString generateMeshTetGenInputParams(const RMeshInput &meshInput) const;
-
         //! Return order of elements of the mesh: 2 if there is a second order element, 1 otherwise.
         uint findElementOrder(void) const;
 

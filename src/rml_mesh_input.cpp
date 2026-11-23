@@ -4,11 +4,9 @@ void RMeshInput::_init(const RMeshInput *pMeshInput)
 {
     if (pMeshInput)
     {
-        this->generatorType = pMeshInput->generatorType;
         this->verbose = pMeshInput->verbose;
         this->volumeMesh = pMeshInput->volumeMesh;
         this->qualityMesh = pMeshInput->qualityMesh;
-        this->outputEdges = pMeshInput->outputEdges;
         this->reconstruct = pMeshInput->reconstruct;
         this->useSizeFunction = pMeshInput->useSizeFunction;
         this->sizeFunctionValues = pMeshInput->sizeFunctionValues;
@@ -18,17 +16,13 @@ void RMeshInput::_init(const RMeshInput *pMeshInput)
         this->surfaceIntegrityCheck = pMeshInput->surfaceIntegrityCheck;
         this->keepResults = pMeshInput->keepResults;
         this->elementOrder = pMeshInput->elementOrder;
-        this->useTetGenInputParams = pMeshInput->useTetGenInputParams;
-        this->tetGenInputParams = pMeshInput->tetGenInputParams;
     }
 }
 
 RMeshInput::RMeshInput() :
-    generatorType(R_MESH_GENERATOR_RANGE),
     verbose(true),
     volumeMesh(true),
     qualityMesh(true),
-    outputEdges(false),
     reconstruct(true),
     useSizeFunction(false),
     radiusEdgeRatio(1.6),
@@ -36,9 +30,7 @@ RMeshInput::RMeshInput() :
     tolerance(1.0e-10),
     surfaceIntegrityCheck(false),
     keepResults(true),
-    elementOrder(1),
-    useTetGenInputParams(false),
-    tetGenInputParams(QString())
+    elementOrder(1)
 {
     this->_init();
 }
@@ -56,29 +48,6 @@ RMeshInput &RMeshInput::operator =(const RMeshInput &meshInput)
 {
     this->_init(&meshInput);
     return (*this);
-}
-
-RMeshGeneratorType RMeshInput::getGeneratorType(void) const
-{
-    return this->generatorType;
-}
-
-void RMeshInput::setGeneratorType(RMeshGeneratorType generatorType)
-{
-    this->generatorType = generatorType;
-}
-
-QString RMeshInput::getGeneratorName(RMeshGeneratorType generatorType)
-{
-    switch (generatorType)
-    {
-        case R_MESH_GENERATOR_TETGEN:
-            return "TetGen";
-        case R_MESH_GENERATOR_RANGE:
-            return "Range";
-        default:
-            return QString();
-    }
 }
 
 bool RMeshInput::getVerbose(void) const
@@ -109,16 +78,6 @@ bool RMeshInput::getQualityMesh(void) const
 void RMeshInput::setQualityMesh(bool qualityMesh)
 {
     this->qualityMesh = qualityMesh;
-}
-
-bool RMeshInput::getOutputEdges(void) const
-{
-    return this->outputEdges;
-}
-
-void RMeshInput::setOutputEdges(bool outputEdges)
-{
-    this->outputEdges = outputEdges;
 }
 
 bool RMeshInput::getReconstruct(void) const
@@ -209,24 +168,4 @@ uint RMeshInput::getElementOrder(void) const
 void RMeshInput::setElementOrder(uint elementOrder)
 {
     this->elementOrder = elementOrder < 2 ? 1 : 2;
-}
-
-bool RMeshInput::getUseTetGenInputParams(void) const
-{
-    return this->useTetGenInputParams;
-}
-
-void RMeshInput::setUseTetGenInputParams(bool useTetGenInputParams)
-{
-    this->useTetGenInputParams = useTetGenInputParams;
-}
-
-const QString &RMeshInput::getTetGenInputParams(void) const
-{
-    return this->tetGenInputParams;
-}
-
-void RMeshInput::setTetGenInputParams(const QString &tetGenInputParams)
-{
-    this->tetGenInputParams = tetGenInputParams;
 }

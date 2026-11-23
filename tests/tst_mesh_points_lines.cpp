@@ -149,7 +149,6 @@ class TestMeshPointsLines : public QObject
         void refine();
         void refineWithSizeFunction();
         void keepResults();
-        void customParameters();
 };
 
 void TestMeshPointsLines::generate_data()
@@ -233,17 +232,6 @@ void TestMeshPointsLines::keepResults()
         }
     }
     QCOMPARE(nWrong,uint(0));
-}
-
-void TestMeshPointsLines::customParameters()
-{
-    RModel model = createModel();
-    RMeshInput meshInput = createMeshInput(0.1);
-    meshInput.setGeneratorType(R_MESH_GENERATOR_TETGEN);
-    meshInput.setUseTetGenInputParams(true);
-    meshInput.setTetGenInputParams("npAQq1.6a0.1");
-    RMeshGenerator::generate(meshInput,model);
-    verifyEntities(model);
 }
 
 QTEST_APPLESS_MAIN(TestMeshPointsLines)

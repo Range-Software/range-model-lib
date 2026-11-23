@@ -58,10 +58,9 @@ class TestMeshSecondOrder : public QObject
             return model;
         }
 
-        static RMeshInput createMeshInput(RMeshGeneratorType generatorType, double volumeConstraint, uint elementOrder)
+        static RMeshInput createMeshInput(double volumeConstraint, uint elementOrder)
         {
             RMeshInput meshInput;
-            meshInput.setGeneratorType(generatorType);
             meshInput.setVerbose(false);
             meshInput.setKeepResults(false);
             meshInput.setReconstruct(false);
@@ -178,36 +177,22 @@ class TestMeshSecondOrder : public QObject
     private slots:
 
         void meshInput();
-        void generate_data();
         void generate();
         void sameCornersAsFirstOrder();
-        void refine_data();
         void refine();
-        void backToFirstOrder_data();
         void backToFirstOrder();
-        void keepResults_data();
         void keepResults();
         void file();
 };
-
-static void addGenerators()
-{
-    QTest::addColumn<int>("generator");
-    QTest::newRow("Range") << int(R_MESH_GENERATOR_RANGE);
-    QTest::newRow("TetGen") << int(R_MESH_GENERATOR_TETGEN);
-}
 
 void TestMeshSecondOrder::meshInput()
 {
     RMeshInput meshInput;
     QCOMPARE(meshInput.getElementOrder(),uint(1));
-    const RModel model = createModel();
-    QVERIFY(!model.generateMeshTetGenInputParams(meshInput).contains("o2"));
 
     meshInput.setElementOrder(2);
     const RMeshInput copy(meshInput);
     QCOMPARE(copy.getElementOrder(),uint(2));
-    QVERIFY(model.generateMeshTetGenInputParams(meshInput).endsWith("o2"));
 
     // Only the first and the second order can be generated.
     meshInput.setElementOrder(0);
@@ -216,18 +201,11 @@ void TestMeshSecondOrder::meshInput()
     QCOMPARE(meshInput.getElementOrder(),uint(2));
 }
 
-void TestMeshSecondOrder::generate_data()
-{
-    addGenerators();
-}
-
 void TestMeshSecondOrder::generate()
 {
-    QFETCH(int,generator);
-
     RModel model = createModel();
     QCOMPARE(model.findElementOrder(),uint(1));
-    RMeshGenerator::generate(createMeshInput(RMeshGeneratorType(generator),0.01,2),model);
+    RMeshGenerator::generate(createMeshInput(0.01,2),model);
     verifyModel(model,2);
     QVERIFY(model.getNElements(R_ELEMENT_TETRA2) >= uint(100));
     QCOMPARE(model.getNElements(R_ELEMENT_TETRA1),uint(0));
@@ -240,8 +218,8 @@ void TestMeshSecondOrder::sameCornersAsFirstOrder()
     // The Range generator adds nodes to the middle of edges of the mesh it generates otherwise.
     RModel linear = createModel();
     RModel quadratic = createModel();
-    RMeshGenerator::generate(createMeshInput(R_MESH_GENERATOR_RANGE,0.01,1),linear);
-    RMeshGenerator::generate(createMeshInput(R_MESH_GENERATOR_RANGE,0.01,2),quadratic);
+    RMeshGenerator::generate(createMeshInput(0.01,1),linear);
+    RMeshGenerator::generate(createMeshInput(0.01,2),quadratic);
     verifyModel(linear,1);
 
     QCOMPARE(quadratic.getNElements(),linear.getNElements());
@@ -260,62 +238,41 @@ void TestMeshSecondOrder::sameCornersAsFirstOrder()
     }
 }
 
-void TestMeshSecondOrder::refine_data()
-{
-    addGenerators();
-}
-
 void TestMeshSecondOrder::refine()
 {
-    QFETCH(int,generator);
-
     // A second order mesh is reconstructed from its corner nodes.
     RModel model = createModel();
-    RMeshGenerator::generate(createMeshInput(RMeshGeneratorType(generator),0.1,2),model);
+    RMeshGenerator::generate(createMeshInput(0.1,2),model);
     verifyModel(model,2);
     const uint nCoarseElements = model.getNElements(R_ELEMENT_TETRA2);
 
-    RMeshInput meshInput = createMeshInput(RMeshGeneratorType(generator),0.001,2);
+    RMeshInput meshInput = createMeshInput(0.001,2);
     meshInput.setReconstruct(true);
     RMeshGenerator::generate(meshInput,model);
     verifyModel(model,2);
     QVERIFY(model.getNElements(R_ELEMENT_TETRA2) > 10 * nCoarseElements);
 }
 
-void TestMeshSecondOrder::backToFirstOrder_data()
-{
-    addGenerators();
-}
-
 void TestMeshSecondOrder::backToFirstOrder()
 {
-    QFETCH(int,generator);
-
     RModel model = createModel();
-    RMeshGenerator::generate(createMeshInput(RMeshGeneratorType(generator),0.01,2),model);
+    RMeshGenerator::generate(createMeshInput(0.01,2),model);
     verifyModel(model,2);
     uint nCornerNodes = 0;
     model.findCornerNodeBook(nCornerNodes);
 
     // Nodes in the middle of edges are not left in a first order mesh.
-    RMeshInput meshInput = createMeshInput(RMeshGeneratorType(generator),0.01,1);
+    RMeshInput meshInput = createMeshInput(0.01,1);
     meshInput.setReconstruct(true);
     RMeshGenerator::generate(meshInput,model);
     verifyModel(model,1);
     QVERIFY(model.getNNodes() < 2 * nCornerNodes);
 }
 
-void TestMeshSecondOrder::keepResults_data()
-{
-    addGenerators();
-}
-
 void TestMeshSecondOrder::keepResults()
 {
-    QFETCH(int,generator);
-
     RModel model = createModel();
-    RMeshGenerator::generate(createMeshInput(RMeshGeneratorType(generator),0.01,2),model);
+    RMeshGenerator::generate(createMeshInput(0.01,2),model);
 
     RVariable &rVariable = model.getVariable(model.addVariable(RVariable(R_VARIABLE_TEMPERATURE,R_VARIABLE_APPLY_NODE)));
     rVariable.resize(1,model.getNNodes());
@@ -324,7 +281,7 @@ void TestMeshSecondOrder::keepResults()
         rVariable.setValue(0,i,findQuadraticValue(model.getNode(i)));
     }
 
-    RMeshInput meshInput = createMeshInput(RMeshGeneratorType(generator),0.001,2);
+    RMeshInput meshInput = createMeshInput(0.001,2);
     meshInput.setReconstruct(true);
     meshInput.setKeepResults(true);
     RMeshGenerator::generate(meshInput,model);
@@ -347,7 +304,7 @@ void TestMeshSecondOrder::keepResults()
 void TestMeshSecondOrder::file()
 {
     RModel model = createModel();
-    RMeshGenerator::generate(createMeshInput(R_MESH_GENERATOR_RANGE,0.01,2),model);
+    RMeshGenerator::generate(createMeshInput(0.01,2),model);
 
     QTemporaryDir directory;
     QVERIFY(directory.isValid());

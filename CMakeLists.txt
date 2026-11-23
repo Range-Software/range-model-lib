@@ -71,7 +71,6 @@ qt_add_library(range-model-lib
         src/rml_support_reaction.cpp
         src/rml_surface.cpp
         src/rml_surface_reconstructor.cpp
-        src/rml_tetgen.cpp
         src/rml_tetrahedron.cpp
         src/rml_time_solver.cpp
         src/rml_triangle.cpp
@@ -154,7 +153,6 @@ qt_add_library(range-model-lib
         include/rml_support_reaction.h
         include/rml_surface.h
         include/rml_surface_reconstructor.h
-        include/rml_tetgen.h
         include/rml_tetrahedron.h
         include/rml_time_solver.h
         include/rml_triangle.h
@@ -174,7 +172,6 @@ target_compile_definitions(range-model-lib
         FILE_MAJOR_VERSION=1
         FILE_MINOR_VERSION=5
         FILE_RELEASE_VERSION=0
-        TETLIBRARY
 )
 
 # Include directories
@@ -187,7 +184,6 @@ target_link_libraries(range-model-lib
     PUBLIC
         range-base-lib
         range-element-lib
-        TetGen
         OpenMP::OpenMP_CXX
         Qt6::Gui
         common_defines

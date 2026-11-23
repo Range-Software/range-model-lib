@@ -88,7 +88,6 @@ class TestMeshRangeGenerator : public QObject
         static RMeshInput createMeshInput(double volumeConstraint)
         {
             RMeshInput meshInput;
-            meshInput.setGeneratorType(R_MESH_GENERATOR_RANGE);
             meshInput.setVerbose(false);
             meshInput.setKeepResults(false);
             meshInput.setReconstruct(false);
@@ -222,7 +221,6 @@ class TestMeshRangeGenerator : public QObject
 
     private slots:
 
-        void generatorName();
         void generate_data();
         void generate();
         void noQuality();
@@ -230,21 +228,8 @@ class TestMeshRangeGenerator : public QObject
         void refineWithSizeFunction();
         void keepResults_data();
         void keepResults();
-        void sameVolumeAsTetGen();
         void facetTriangulatedDifferently();
 };
-
-void TestMeshRangeGenerator::generatorName()
-{
-    QCOMPARE(RMeshInput().getGeneratorType(),R_MESH_GENERATOR_RANGE);
-    QCOMPARE(RMeshInput::getGeneratorName(R_MESH_GENERATOR_TETGEN),QString("TetGen"));
-    QCOMPARE(RMeshInput::getGeneratorName(R_MESH_GENERATOR_RANGE),QString("Range"));
-
-    RMeshInput meshInput;
-    meshInput.setGeneratorType(R_MESH_GENERATOR_TETGEN);
-    const RMeshInput copy(meshInput);
-    QCOMPARE(copy.getGeneratorType(),R_MESH_GENERATOR_TETGEN);
-}
 
 void TestMeshRangeGenerator::generate_data()
 {
@@ -358,25 +343,6 @@ void TestMeshRangeGenerator::keepResults()
         }
     }
     QCOMPARE(nWrongElements,uint(0));
-}
-
-void TestMeshRangeGenerator::sameVolumeAsTetGen()
-{
-    // Both generators have to fill the same volume and keep the same entities.
-    RModel rangeModel = createModelWithPointsAndLines();
-    RModel tetGenModel = createModelWithPointsAndLines();
-
-    RMeshInput meshInput = createMeshInput(0.01);
-    RMeshGenerator::generate(meshInput,rangeModel);
-    meshInput.setGeneratorType(R_MESH_GENERATOR_TETGEN);
-    RMeshGenerator::generate(meshInput,tetGenModel);
-
-    QVERIFY(std::fabs(findVolume(rangeModel) - findVolume(tetGenModel)) < 1.0e-9);
-    QVERIFY(std::fabs(findArea(rangeModel) - findArea(tetGenModel)) < 1.0e-9);
-    QCOMPARE(rangeModel.getNPoints(),tetGenModel.getNPoints());
-    QCOMPARE(rangeModel.getNLines(),tetGenModel.getNLines());
-    QCOMPARE(rangeModel.getNSurfaces(),tetGenModel.getNSurfaces());
-    QCOMPARE(rangeModel.getNVolumes(),tetGenModel.getNVolumes());
 }
 
 void TestMeshRangeGenerator::facetTriangulatedDifferently()

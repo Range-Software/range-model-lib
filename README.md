@@ -8,7 +8,7 @@
 - `RNode`, `RElement` — nodes and elements with shape-function evaluation, Jacobian computation, and isoparametric coordinate mapping
 - `RPoint`, `RLine`, `RSurface`, `RVolume` — entity groups that own sets of elements and carry boundary/initial conditions and material assignments
 - `RTriangle`, `RTetrahedron`, `RSegment` — geometric primitives used by the mesh generator and ray-tracing subsystems
-- `RMeshGenerator`, `RMeshInput`, `RMeshSetup` — interface to tetrahedral mesh generators: TetGen (`RTetGen`) and the Range mesh generator from `range-element-lib` (`RModelTetraMesh`), selected by `RMeshInput::setGeneratorType()`
+- `RMeshGenerator`, `RMeshInput`, `RMeshSetup` — interface to the Range tetrahedral mesh generator from `range-element-lib` (`RModelTetraMesh`)
 - `RMeshResultsInterpolator` — interpolation of results to a newly generated mesh
 - `RShapeGenerator` — parametric shape creation
 - `RSurfaceReconstructor` — surface retriangulation (`RModel::reconstructSurfaces()`): collapses tiny edges, merges coplanar triangles by constrained Delaunay retriangulation of planar regions, removes nodes inside planar regions and on straight feature lines, removes sliver triangles and optionally finishes with Delaunay edge flips and quality meshing (Delaunay refinement with node insertion on the existing surface, target minimum angle and maximum edge length); existing nodes are never moved, watertightness and orientation are preserved and no new self-intersections are created

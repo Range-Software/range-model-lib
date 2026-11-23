@@ -7095,46 +7095,6 @@ RRVector RModel::generateMeshSizeFunction(const QSet<RVariableType> variableType
 } /* RModel::generateMeshSizeFunction */
 
 
-QString RModel::generateMeshTetGenInputParams(const RMeshInput &meshInput) const
-{
-    QString parameters;
-
-    parameters += "npA";
-    if (meshInput.getVerbose())
-    {
-        parameters += "V";
-    }
-    // Lines are read back from output edges.
-    if (meshInput.getOutputEdges() || this->getNLines() > 0)
-    {
-        parameters += "e";
-    }
-    if (meshInput.getReconstruct() &&this->getNVolumes() > 0)
-    {
-        parameters += "r";
-    }
-    if (meshInput.getUseSizeFunction())
-    {
-        parameters += "m";
-    }
-    if (meshInput.getQualityMesh())
-    {
-        parameters += "q" + QString::number(meshInput.getRadiusEdgeRatio())
-                   + "a" + QString::number(meshInput.getVolumeConstraint())
-                   + "T" + QString::number(meshInput.getTolerance());
-    }
-    else
-    {
-        parameters += "Y";
-    }
-    if (meshInput.getElementOrder() == 2)
-    {
-        parameters += "o2";
-    }
-    return parameters;
-} /* RModel::generateMeshTetGenInputParams */
-
-
 uint RModel::findElementOrder(void) const
 {
     for (const RElement &rElement : this->elements)
