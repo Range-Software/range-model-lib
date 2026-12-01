@@ -1,3 +1,4 @@
+#include <array>
 #include <cmath>
 #include <numeric>
 #include <QScopeGuard>
@@ -9267,58 +9268,171 @@ void RModel::writeBinary(const QString &fileName) const
 } /* RModel::writeBinary */
 
 
+namespace
+{
+
+    //! Number of corner nodes two elements must share to be neighbors (0 = element has no neighbors).
+    uint findNNeighborCornerNodes(RElementType type)
+    {
+        if (R_ELEMENT_TYPE_IS_SURFACE(type))
+        {
+            return 2;
+        }
+        if (RElement::getLinearType(type) == R_ELEMENT_TETRA1)
+        {
+            return 3;
+        }
+        if (type == R_ELEMENT_HEXA1)
+        {
+            return 4;
+        }
+        return 0;
+    }
+
+    //! Find neighbors of all elements for which isCandidate returns true.
+    //! Two elements are neighbors if both require the same number of shared corner nodes
+    //! and they share exactly that many distinct corner nodes.
+    //! Only elements sharing a corner node are compared, using a node to element table.
+    template <typename IsCandidate>
+    std::vector<RUVector> findElementNeighbors(const std::vector<RElement> &elements, uint nNodes, IsCandidate isCandidate)
+    {
+        const uint nElements = uint(elements.size());
+
+        std::vector<RUVector> neigs(nElements);
+
+        // Distinct corner nodes of candidate elements (0 corners = not a candidate).
+        std::vector<std::array<uint,8>> corners(nElements);
+        std::vector<uint8_t> nCorners(nElements,0);
+        std::vector<uint8_t> nShared(nElements,0);
+        RUVector candidates;
+        candidates.reserve(nElements);
+
+        for (uint i=0;i<nElements;i++)
+        {
+            const RElement &element = elements[i];
+            if (!isCandidate(element.getType()))
+            {
+                continue;
+            }
+            nShared[i] = uint8_t(findNNeighborCornerNodes(element.getType()));
+            if (nShared[i] == 0)
+            {
+                continue;
+            }
+            const uint nc = std::min(RElement::getNCornerNodes(element.getType()),uint(corners[i].size()));
+            for (uint j=0;j<nc;j++)
+            {
+                const uint nodeID = element.getNodeId(j);
+                if (nodeID >= nNodes || std::find(corners[i].begin(),corners[i].begin()+nCorners[i],nodeID) != corners[i].begin()+nCorners[i])
+                {
+                    continue;
+                }
+                corners[i][nCorners[i]++] = nodeID;
+            }
+            candidates.push_back(i);
+        }
+
+        // Node to element table (compressed rows). Element IDs of each node are ascending.
+        std::vector<uint> nodeOffsets(size_t(nNodes)+1,0);
+        for (uint elementID : candidates)
+        {
+            for (uint j=0;j<nCorners[elementID];j++)
+            {
+                nodeOffsets[size_t(corners[elementID][j])+1]++;
+            }
+        }
+        for (size_t i=0;i<nNodes;i++)
+        {
+            nodeOffsets[i+1] += nodeOffsets[i];
+        }
+        std::vector<uint> nodeElements(nodeOffsets[nNodes]);
+        {
+            std::vector<uint> fill(nodeOffsets.begin(),nodeOffsets.end()-1);
+            for (uint elementID : candidates)
+            {
+                for (uint j=0;j<nCorners[elementID];j++)
+                {
+                    nodeElements[fill[corners[elementID][j]]++] = elementID;
+                }
+            }
+        }
+
+        const int64_t nCandidates = int64_t(candidates.size());
+        const int64_t progressStep = std::max(int64_t(1),nCandidates/100);
+        int64_t nProcessed = 0;
+
+#pragma omp parallel
+        {
+            std::vector<std::pair<uint,uint>> sharedCount;
+            sharedCount.reserve(64);
+
+#pragma omp for schedule(dynamic,1024)
+            for (int64_t i=0;i<nCandidates;i++)
+            {
+                const uint elementID = candidates[size_t(i)];
+
+                sharedCount.clear();
+                for (uint j=0;j<nCorners[elementID];j++)
+                {
+                    const uint nodeID = corners[elementID][j];
+                    for (uint k=nodeOffsets[nodeID];k<nodeOffsets[size_t(nodeID)+1];k++)
+                    {
+                        const uint otherID = nodeElements[k];
+                        if (otherID == elementID || nShared[otherID] != nShared[elementID])
+                        {
+                            continue;
+                        }
+                        auto iter = std::find_if(sharedCount.begin(),sharedCount.end(),[otherID](const std::pair<uint,uint> &item)
+                        {
+                            return item.first == otherID;
+                        });
+                        if (iter == sharedCount.end())
+                        {
+                            sharedCount.emplace_back(otherID,1);
+                        }
+                        else
+                        {
+                            iter->second++;
+                        }
+                    }
+                }
+
+                RUVector &elementNeigs = neigs[elementID];
+                for (const std::pair<uint,uint> &item : sharedCount)
+                {
+                    if (item.second == nShared[elementID])
+                    {
+                        elementNeigs.push_back(item.first);
+                    }
+                }
+                std::sort(elementNeigs.begin(),elementNeigs.end());
+
+                if ((i+1) % progressStep == 0)
+                {
+#pragma omp critical
+                    {
+                        nProcessed += progressStep;
+                        RProgressPrint(uint64_t(std::min(nProcessed,nCandidates)),uint64_t(nCandidates));
+                    }
+                }
+            }
+        }
+
+        return neigs;
+    }
+
+}
+
 std::vector<RUVector> RModel::findSurfaceNeighbors() const
 {
-    std::vector<RUVector> neigs;
-
     RLogger::info("Finding surface neighbors\n");
     RLogger::indent();
     RProgressInitialize("Finding surface neighbors");
 
-    neigs.resize(this->getNElements());
-
-    RUVector surfaceElements;
-    surfaceElements.reserve(this->getNElements());
-    for (uint i=0;i<this->getNElements();i++)
+    std::vector<RUVector> neigs = findElementNeighbors(this->elements,this->getNNodes(),[](RElementType type)
     {
-        if (R_ELEMENT_TYPE_IS_SURFACE(this->getElement(i).getType()))
-        {
-            surfaceElements.push_back(i);
-            neigs[i].reserve(RElement::getNNeighbors(this->getElement(i).getType()));
-        }
-    }
-
-    uint64_t nProcessed = 0;
-#pragma omp parallel for default(shared)
-    for (int64_t i=0;i<int64_t(surfaceElements.size());i++)
-    {
-        uint elementID1 = surfaceElements[i];
-#pragma omp critical
-        {
-            RProgressPrint(++nProcessed,surfaceElements.size());
-        }
-        RLimitBox lb1,lb2;
-        this->getElement(elementID1).findLimitBox(this->getNodes(),lb1);
-
-        for (uint j=uint(i+1);j<surfaceElements.size();j++)
-        {
-            uint elementID2 = surfaceElements[j];
-            this->getElement(elementID2).findLimitBox(this->getNodes(),lb2);
-            if (!RLimitBox::areIntersecting(lb1,lb2))
-            {
-                continue;
-            }
-
-            if (this->getElement(elementID1).isNeighbor(this->getElement(elementID2)))
-            {
-#pragma omp critical
-                {
-                    neigs[elementID1].push_back(elementID2);
-                    neigs[elementID2].push_back(elementID1);
-                }
-            }
-        }
-    }
+        return R_ELEMENT_TYPE_IS_SURFACE(type);
+    });
 
     RProgressFinalize();
     RLogger::unindent();
@@ -9327,84 +9441,17 @@ std::vector<RUVector> RModel::findSurfaceNeighbors() const
 
 std::vector<RUVector> RModel::findVolumeNeighbors() const
 {
-    std::vector<RUVector> neigs;
-
     RLogger::info("Finding volume neighbors\n");
     RLogger::indent();
     RProgressInitialize("Finding volume neighbors");
 
-    neigs.resize(this->getNElements());
-
-    RUVector volumeElements;
-    RUVector volumeNeighborCount;
-    volumeElements.reserve(this->getNElements());
-    volumeNeighborCount.resize(this->getNElements());
-    for (uint i=0;i<this->getNElements();i++)
+    std::vector<RUVector> neigs = findElementNeighbors(this->elements,this->getNNodes(),[](RElementType type)
     {
-        if (R_ELEMENT_TYPE_IS_VOLUME(this->getElement(i).getType()))
-        {
-            volumeElements.push_back(i);
-            volumeNeighborCount[i] = RElement::getNNeighbors(this->getElement(i).getType());
-            neigs[i].reserve(volumeNeighborCount[i]);
-        }
-    }
-
-    uint64_t nProcessed = 0;
-#pragma omp parallel for default(shared)
-    for (int64_t i=0;i<int64_t(volumeElements.size());i++)
-    {
-#pragma omp critical
-        {
-            RProgressPrint(++nProcessed,uint64_t(volumeElements.size()));
-        }
-        uint elementID1 = volumeElements[uint(i)];
-
-        if (neigs[elementID1].size() >= volumeNeighborCount[elementID1])
-        {
-            continue;
-        }
-
-        RLimitBox lb1,lb2;
-        this->getElement(elementID1).findLimitBox(this->getNodes(),lb1);
-
-        for (uint j=uint(i+1);j<volumeElements.size();j++)
-        {
-            uint elementID2 = volumeElements[j];
-
-            if (neigs[elementID2].size() >= volumeNeighborCount[elementID2])
-            {
-                continue;
-            }
-
-            this->getElement(elementID2).findLimitBox(this->getNodes(),lb2);
-            if (!RLimitBox::areIntersecting(lb1,lb2))
-            {
-                continue;
-            }
-
-            bool skip = false;
-            if (this->getElement(elementID1).isNeighbor(this->getElement(elementID2)))
-            {
-#pragma omp critical
-                {
-                    neigs[elementID1].push_back(elementID2);
-                    neigs[elementID2].push_back(elementID1);
-                }
-                if (neigs[elementID1].size() == volumeNeighborCount[elementID1])
-                {
-                    skip = true;
-                }
-            }
-            if (skip)
-            {
-                break;
-            }
-        }
-    }
+        return R_ELEMENT_TYPE_IS_VOLUME(type);
+    });
 
     RProgressFinalize();
     RLogger::unindent();
-
     return neigs;
 } /* RModel::findVolumeNeighbors */
 

@@ -450,6 +450,10 @@ void TestElement::secondOrderNeighbors()
     }
     QVERIFY(t1.isNeighbor(t2));
     QVERIFY(t1.isNeighborNormalSync(t2));
+
+    // Elements of different kinds are never neighbors, even when sharing nodes.
+    QVERIFY(!t1.isNeighbor(e1));
+    QVERIFY(!e1.isNeighbor(t1));
     QVERIFY(t2.swapNormal());
     QVERIFY(!t1.isNeighborNormalSync(t2));
 }

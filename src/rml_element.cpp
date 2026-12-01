@@ -1910,7 +1910,7 @@ bool RElement::isNeighbor(const RElement &rElement) const
 {
     if (!R_ELEMENT_GROUP_TYPE_EQUALS(this->getType(),rElement.getType()))
     {
-        return RConstants::eod;
+        return false;
     }
 
     uint nNodesPerSide = 0;

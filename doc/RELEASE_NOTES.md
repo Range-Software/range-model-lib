@@ -12,6 +12,16 @@
 
 ### Improvements
 
+- **Surface and volume neighbor search uses a node to element table**.
+  `RModel::findSurfaceNeighbors()` and `RModel::findVolumeNeighbors()` compare
+  only elements sharing a corner node instead of all element pairs, run without
+  locks and return neighbor lists sorted by element ID. Elements are neighbors
+  when they share the same number of distinct corner nodes their side has (2 for
+  surfaces, 3 for tetrahedra, 4 for hexahedra); tetrahedra and hexahedra are no
+  longer paired depending on element order. This also removes a data race in the
+  volume neighbor search. `RElement::isNeighbor()` now returns `false` for
+  elements of different kinds (for example a triangle and a tetrahedron)
+  instead of `true`
 - Result-driven mesh sizes use spatial gradients of all variable components,
   including vector direction changes, rather than differences of magnitudes.
   Flat and negligible-gradient regions retain the coarsest requested size;

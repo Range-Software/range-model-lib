@@ -10,6 +10,7 @@ set(CMAKE_AUTOMOC ON)
 set(range_model_lib_tests
     tst_node
     tst_element
+    tst_element_neighbors
     tst_segment
     tst_intersection_search
     tst_triangle
