@@ -576,6 +576,110 @@ bool RElement::findShortestEdge(const std::vector<RNode> &nodes, double &length,
 } /* RElement::findShortestEdge */
 
 
+bool RElement::findMinAngle(const std::vector<RNode> &nodes, double &angle) const
+{
+    typedef std::array<double,3> Vec;
+    auto sub = [](const Vec &a, const Vec &b) -> Vec { return {a[0]-b[0],a[1]-b[1],a[2]-b[2]}; };
+    auto dot = [](const Vec &a, const Vec &b) -> double { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; };
+    // Angle between two vectors, zero if any of them has zero length (degenerate element).
+    auto vectorAngle = [&](const Vec &a, const Vec &b) -> double
+    {
+        double la = std::sqrt(dot(a,a));
+        double lb = std::sqrt(dot(b,b));
+        if (la <= 0.0 || lb <= 0.0)
+        {
+            return 0.0;
+        }
+        return std::acos(std::clamp(dot(a,b)/(la*lb),-1.0,1.0));
+    };
+
+    std::array<Vec,4> p;
+    auto corner = [&](uint i) -> Vec
+    {
+        const RNode &rNode = nodes[this->getNodeId(i)];
+        return {rNode.getX(),rNode.getY(),rNode.getZ()};
+    };
+
+    switch (this->getType())
+    {
+        case R_ELEMENT_TRI1:
+        case R_ELEMENT_TRI2:
+        case R_ELEMENT_QUAD1:
+        case R_ELEMENT_QUAD2:
+        {
+            // Corner angles of a polygon.
+            const uint nc = RElement::getNCornerNodes(this->getType());
+            for (uint i=0;i<nc;i++)
+            {
+                p[i] = corner(i);
+            }
+            angle = std::numeric_limits<double>::max();
+            for (uint i=0;i<nc;i++)
+            {
+                angle = std::min(angle,vectorAngle(sub(p[(i+1)%nc],p[i]),sub(p[(i+nc-1)%nc],p[i])));
+            }
+            return true;
+        }
+        case R_ELEMENT_TETRA1:
+        case R_ELEMENT_TETRA2:
+        {
+            for (uint i=0;i<4;i++)
+            {
+                p[i] = corner(i);
+            }
+            angle = std::numeric_limits<double>::max();
+            // Corner angles of faces.
+            for (uint i=0;i<4;i++)
+            {
+                for (uint j=0;j<4;j++)
+                {
+                    for (uint k=j+1;k<4;k++)
+                    {
+                        if (j != i && k != i)
+                        {
+                            angle = std::min(angle,vectorAngle(sub(p[j],p[i]),sub(p[k],p[i])));
+                        }
+                    }
+                }
+            }
+            // Dihedral angles at edges: angle between the two opposite vertices projected
+            // onto the plane perpendicular to the edge.
+            for (uint i=0;i<4;i++)
+            {
+                for (uint j=i+1;j<4;j++)
+                {
+                    uint k = 0;
+                    while (k == i || k == j)
+                    {
+                        k++;
+                    }
+                    uint l = 6 - i - j - k;
+                    Vec e = sub(p[j],p[i]);
+                    double ee = dot(e,e);
+                    if (ee <= 0.0)
+                    {
+                        angle = 0.0;
+                        continue;
+                    }
+                    Vec u = sub(p[k],p[i]);
+                    Vec v = sub(p[l],p[i]);
+                    double fu = dot(u,e)/ee;
+                    double fv = dot(v,e)/ee;
+                    u = {u[0]-fu*e[0],u[1]-fu*e[1],u[2]-fu*e[2]};
+                    v = {v[0]-fv*e[0],v[1]-fv*e[1],v[2]-fv*e[2]};
+                    angle = std::min(angle,vectorAngle(u,v));
+                }
+            }
+            return true;
+        }
+        default:
+        {
+            return false;
+        }
+    }
+} /* RElement::findMinAngle */
+
+
 bool RElement::findLength(const std::vector<RNode> &nodes, double &length) const
 {
     if (!R_ELEMENT_TYPE_IS_LINE(this->getType()))

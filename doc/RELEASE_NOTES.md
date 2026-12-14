@@ -10,6 +10,16 @@
   `RModel::generateMeshTetGenInputParams()` is removed. The `TetGen` library is
   no longer linked
 
+### Changed
+
+- **Sliver elements are defined by their smallest angle** instead of the longest to
+  shortest edge ratio. `RModel::findSliverElements()` and
+  `RModel::fixSliverElements()` take the minimum angle in radians. Elements with
+  coincident corner nodes are slivers as before. New `RElement::findMinAngle()`
+  returns the smallest corner angle of triangles and quadrilaterals, and the
+  smallest face corner or dihedral angle of tetrahedra, so flat tetrahedra and cap
+  triangles with edges of similar length are found as well
+
 ### Improvements
 
 - **Surface and volume neighbor search uses a node to element table**.

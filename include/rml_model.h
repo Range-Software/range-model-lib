@@ -857,9 +857,10 @@ class RModel : public RProblem, public RResults
         //! Clear volume neighbors book.
         void clearVolumeNeighbors();
 
-        //! Fix sliver elements.
+        //! Fix sliver elements by merging nodes of their shortest edge.
+        //! Sliver is an element with smallest angle below minAngle (in radians) or with coincident nodes.
         //! Return number of affected elements.
-        uint fixSliverElements(double edgeRatio);
+        uint fixSliverElements(double minAngle);
 
         //! Fix element to group relations.
         //! Move elements from inapropriate to apropriate groups.
@@ -867,7 +868,15 @@ class RModel : public RProblem, public RResults
         uint fixElementGroupRelations();
 
         //! Find list of sliver elements.
-        QList<uint> findSliverElements(double edgeRatio) const;
+        //! Sliver is an element with smallest angle below minAngle (in radians) or with coincident nodes.
+        QList<uint> findSliverElements(double minAngle) const;
+
+        //! Find smallest angle of element (in radians) as used to find slivers.
+        //! Return zero if its corner nodes coincide and negative value if element has no angle (points, lines).
+        double findElementMinAngle(uint elementID) const;
+
+        //! Return true if element with given smallest angle (see findElementMinAngle) is a sliver for minAngle (in radians).
+        static bool isSliverAngle(double angle, double minAngle);
 
         //! Find list of intersected elements.
         QList<uint> findIntersectedElements() const;

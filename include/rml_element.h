@@ -159,6 +159,16 @@ class RElement
                                 uint &node1,
                                 uint &node2 ) const;
 
+        //! Default angle [deg] - elements with smallest angle below it are slivers.
+        static constexpr double DefaultSliverAngle = 5.0;
+
+        //! Compute and return element's smallest angle (in radians) if possible.
+        //! Surface elements: smallest corner angle.
+        //! Tetrahedra: smallest of face corner angles and dihedral angles.
+        //! Element with coincident corner nodes has zero angle.
+        bool findMinAngle ( const std::vector <RNode> &nodes,
+                            double &angle ) const;
+
         //! Compute and return element's length if possible.
         bool findLength ( const std::vector <RNode> &nodes,
                           double &length ) const;

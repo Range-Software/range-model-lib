@@ -1,6 +1,20 @@
 #include <QTest>
 
+#include <cmath>
+
 #include "rml_element.h"
+#include "rml_model.h"
+
+//! Element of given type with consecutive node IDs.
+static RElement createElement(RElementType type, uint firstNodeID = 0)
+{
+    RElement element(type);
+    for (uint i=0;i<element.size();i++)
+    {
+        element.setNodeId(i,firstNodeID+i);
+    }
+    return element;
+}
 
 class TestElement : public QObject
 {
@@ -25,6 +39,9 @@ private slots:
     void secondOrderEdgeElements();
     void secondOrderNeighbors();
     void nodeShapeFunctions();
+    void minAngle_data();
+    void minAngle();
+    void sliverElements();
 };
 
 //! Second order tetrahedron with corners of a first order one and with nodes in the middle of its edges.
@@ -508,6 +525,86 @@ void TestElement::nodeShapeFunctions()
         QVERIFY(std::fabs(gradient[1] - 2.0*n.getZ()) < 1.0e-12);
         QVERIFY(std::fabs(gradient[2] - 2.0*n.getY()) < 1.0e-12);
     }
+}
+
+void TestElement::minAngle_data()
+{
+    QTest::addColumn<int>("type");
+    QTest::addColumn<QList<double>>("coordinates");
+    QTest::addColumn<double>("expectedAngle");
+
+    QTest::newRow("equilateral triangle") << int(R_ELEMENT_TRI1)
+                                          << QList<double>{0,0,0, 1,0,0, 0.5,std::sqrt(3.0)/2.0,0} << 60.0;
+    QTest::newRow("right triangle") << int(R_ELEMENT_TRI1)
+                                    << QList<double>{0,0,0, 1,0,0, 0,1,0} << 45.0;
+    // Edges of a cap are of comparable length (ratio 2), its angles are small.
+    QTest::newRow("cap triangle") << int(R_ELEMENT_TRI1)
+                                  << QList<double>{0,0,0, 1,0,0, 0.5,0.001,0} << R_RAD_TO_DEG(std::atan(0.002));
+    QTest::newRow("square") << int(R_ELEMENT_QUAD1)
+                            << QList<double>{0,0,0, 1,0,0, 1,1,0, 0,1,0} << 90.0;
+    QTest::newRow("regular tetrahedron") << int(R_ELEMENT_TETRA1)
+                                         << QList<double>{1,1,1, 1,-1,-1, -1,1,-1, -1,-1,1} << 60.0;
+    // Flat tetrahedron with edges of comparable length (ratio below 1.5) has almost zero dihedral angles.
+    QTest::newRow("sliver tetrahedron") << int(R_ELEMENT_TETRA1)
+                                        << QList<double>{0,0,0, 1,1,0, 1,0,0.001, 0,1,0.001} << 0.0;
+    QTest::newRow("coincident nodes") << int(R_ELEMENT_TRI1)
+                                      << QList<double>{0,0,0, 0,0,0, 0,1,0} << 0.0;
+}
+
+void TestElement::minAngle()
+{
+    QFETCH(int,type);
+    QFETCH(QList<double>,coordinates);
+    QFETCH(double,expectedAngle);
+
+    std::vector<RNode> nodes;
+    for (qsizetype i=0;i+2<coordinates.size();i+=3)
+    {
+        nodes.push_back(RNode(coordinates[i],coordinates[i+1],coordinates[i+2]));
+    }
+    RElement element = createElement(RElementType(type));
+
+    double angle = -1.0;
+    QVERIFY(element.findMinAngle(nodes,angle));
+    // Sliver tetrahedron is checked only for being nearly flat.
+    QVERIFY2(std::fabs(R_RAD_TO_DEG(angle) - expectedAngle) < (expectedAngle == 0.0 && type == R_ELEMENT_TETRA1 ? 0.2 : 1.0e-6),
+             qPrintable(QString("angle = %1 deg").arg(R_RAD_TO_DEG(angle))));
+
+    // Line elements have no angle.
+    QVERIFY(!createElement(R_ELEMENT_TRUSS1).findMinAngle(nodes,angle));
+}
+
+void TestElement::sliverElements()
+{
+    RModel model;
+    // Equilateral triangle, cap triangle and triangle with coincident nodes.
+    const double coordinates[][3] = {{0,0,0},{1,0,0},{0.5,std::sqrt(3.0)/2.0,0},
+                                     {2,0,0},{3,0,0},{2.5,0.001,0},
+                                     {4,0,0},{4,0,0},{4,1,0}};
+    for (const auto &c : coordinates)
+    {
+        model.addNode(RNode(c[0],c[1],c[2]));
+    }
+    model.addSurface(RSurface());
+    for (uint i=0;i<3;i++)
+    {
+        model.addElement(createElement(R_ELEMENT_TRI1,3*i),true,model.getEntityGroupID(R_ENTITY_GROUP_SURFACE,0));
+    }
+
+    // Smallest element angles, as counted in the sliver dialogs.
+    QVERIFY(std::abs(model.findElementMinAngle(0) - RConstants::pi/3.0) < 1e-9);
+    QVERIFY(model.findElementMinAngle(1) > 0.0 && model.findElementMinAngle(1) < R_DEG_TO_RAD(1.0));
+    QCOMPARE(model.findElementMinAngle(2),0.0);
+    QVERIFY(RModel::isSliverAngle(0.0,0.0));
+    QVERIFY(!RModel::isSliverAngle(-1.0,R_DEG_TO_RAD(60.0)));
+    QVERIFY(!RModel::isSliverAngle(R_DEG_TO_RAD(5.0),R_DEG_TO_RAD(5.0)));
+
+    // Default sliver angle catches the cap, which edge ratio (2) would not.
+    QCOMPARE(model.findSliverElements(R_DEG_TO_RAD(RElement::DefaultSliverAngle)),QList<uint>({1,2}));
+    // Coincident nodes are always a sliver.
+    QCOMPARE(model.findSliverElements(0.0),QList<uint>({2}));
+    QCOMPARE(model.findSliverElements(R_DEG_TO_RAD(59.9)),QList<uint>({1,2}));
+    QCOMPARE(model.findSliverElements(R_DEG_TO_RAD(60.1)),QList<uint>({0,1,2}));
 }
 
 QTEST_APPLESS_MAIN(TestElement)

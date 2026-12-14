@@ -5728,68 +5728,93 @@ void RModel::clearVolumeNeighbors()
 } /* RModel::clearVolumeNeighbors */
 
 
-uint RModel::fixSliverElements(double edgeRatio)
+//! Find smallest angle of element (in radians) and nodes of its shortest edge, which are merged to fix it.
+//! Return zero if corner nodes coincide and negative value if element has no angle.
+static double findSliverAngle(const std::vector<RNode> &nodes, const RElement &rElement, uint &n1, uint &n2)
+{
+    double lMin = 0.0;
+    bool firstTime = true;
+    n1 = n2 = RConstants::eod;
+    // Shape of an element is given by its corner nodes, nodes in the middle of edges would halve the shortest one.
+    const uint nCorners = RElement::getNCornerNodes(rElement.getType());
+    for (uint j=0;j<nCorners;j++)
+    {
+        for (uint k=j+1;k<nCorners;k++)
+        {
+            double distance = nodes[rElement.getNodeId(j)].getDistance(nodes[rElement.getNodeId(k)]);
+            if (firstTime || lMin > distance)
+            {
+                lMin = distance;
+                n1 = rElement.getNodeId(j);
+                n2 = rElement.getNodeId(k);
+                firstTime = false;
+            }
+        }
+    }
+
+    if (n1 == RConstants::eod || n2 == RConstants::eod || n1 == n2)
+    {
+        return -1.0;
+    }
+
+    if (lMin <= RConstants::eps)
+    {
+        return 0.0;
+    }
+
+    double angle = 0.0;
+    return rElement.findMinAngle(nodes,angle) ? angle : -1.0;
+} /* findSliverAngle */
+
+
+bool RModel::isSliverAngle(double angle, double minAngle)
+{
+    // Fully degenerate element (zero angle) is a sliver for any limit.
+    return (angle >= 0.0 && (angle == 0.0 || angle < minAngle));
+} /* RModel::isSliverAngle */
+
+
+double RModel::findElementMinAngle(uint elementID) const
+{
+    uint n1, n2;
+    return findSliverAngle(this->nodes,this->getElement(elementID),n1,n2);
+} /* RModel::findElementMinAngle */
+
+
+//! Check whether element is a sliver (see RModel::isSliverAngle) and return nodes of its shortest edge.
+static bool findSliverEdge(const std::vector<RNode> &nodes, const RElement &rElement, double minAngle, uint &n1, uint &n2)
+{
+    return RModel::isSliverAngle(findSliverAngle(nodes,rElement,n1,n2),minAngle);
+} /* findSliverEdge */
+
+uint RModel::fixSliverElements(double minAngle)
 {
     RLogger::info("Fixing sliver elements\n");
     RLogger::indent();
-    RLogger::info("Edge (aspect) ratio limit = %g\n",edgeRatio);
+    RLogger::info("Minimum angle = %g deg\n",R_RAD_TO_DEG(minAngle));
 
     uint nAffected = 0;
 
     for (uint i=0;i<this->getNElements();i++)
     {
-        const RElement &rElement = this->getElement(i);
-        double lMax = 0.0;
-        double lMin = 0.0;
-        bool firstTime = true;
         uint n1 = RConstants::eod;
         uint n2 = RConstants::eod;
-        // Shape of an element is given by its corner nodes, nodes in the middle of edges would halve the shortest one.
-        const uint nCorners = RElement::getNCornerNodes(rElement.getType());
-        for (uint j=0;j<nCorners;j++)
-        {
-            for (uint k=j+1;k<nCorners;k++)
-            {
-                double distance = this->nodes[rElement.getNodeId(j)].getDistance(this->nodes[rElement.getNodeId(k)]);
-                if (firstTime)
-                {
-                    lMax = lMin = distance;
-                    n1 = rElement.getNodeId(j);
-                    n2 = rElement.getNodeId(k);
-                    firstTime = false;
-                }
-                else
-                {
-                    lMax = std::max(lMax,distance);
-                    if (lMin > distance)
-                    {
-                        lMin = distance;
-                        n1 = rElement.getNodeId(j);
-                        n2 = rElement.getNodeId(k);
-                    }
-                }
-            }
-        }
-
-        if (n1 == RConstants::eod || n2 == RConstants::eod || n1 == n2)
+        if (!findSliverEdge(this->nodes,this->getElement(i),minAngle,n1,n2))
         {
             continue;
         }
 
-        if (lMin <= RConstants::eps || (lMax/lMin) >= edgeRatio)
+        try
         {
-            try
-            {
-                this->mergeNodes(n1,n2,true,true);
-            }
-            catch (const RError &rError)
-            {
-                RLogger::unindent();
-                throw RError(RError::Type::Application,R_ERROR_REF,"Failed to merge nodes %u and %u. %s",n1,n2,rError.getMessage().toUtf8().constData());
-            }
-
-            nAffected++;
+            this->mergeNodes(n1,n2,true,true);
         }
+        catch (const RError &rError)
+        {
+            RLogger::unindent();
+            throw RError(RError::Type::Application,R_ERROR_REF,"Failed to merge nodes %u and %u. %s",n1,n2,rError.getMessage().toUtf8().constData());
+        }
+
+        nAffected++;
     }
 
     this->fixElementGroupRelations();
@@ -5933,63 +5958,23 @@ uint RModel::fixElementGroupRelations()
     return nAffected;
 }
 
-QList<uint> RModel::findSliverElements(double edgeRatio) const
+QList<uint> RModel::findSliverElements(double minAngle) const
 {
     RLogger::info("Finding sliver elements\n");
     RLogger::indent();
+    RLogger::info("Minimum angle = %g deg\n",R_RAD_TO_DEG(minAngle));
 
     QList<uint> elementIDs;
-    elementIDs.reserve(int(this->getNElements()));
-
-    uint nSlivers = 0;
 
     for (uint i=0;i<this->getNElements();i++)
     {
-        const RElement &rElement = this->getElement(i);
-        double lMax = 0.0;
-        double lMin = 0.0;
-        bool firstTime = true;
         uint n1 = RConstants::eod;
         uint n2 = RConstants::eod;
-        // Shape of an element is given by its corner nodes, nodes in the middle of edges would halve the shortest one.
-        const uint nCorners = RElement::getNCornerNodes(rElement.getType());
-        for (uint j=0;j<nCorners;j++)
-        {
-            for (uint k=j+1;k<nCorners;k++)
-            {
-                double distance = this->nodes[rElement.getNodeId(j)].getDistance(this->nodes[rElement.getNodeId(k)]);
-                if (firstTime)
-                {
-                    lMax = lMin = distance;
-                    n1 = rElement.getNodeId(j);
-                    n2 = rElement.getNodeId(k);
-                    firstTime = false;
-                }
-                else
-                {
-                    lMax = std::max(lMax,distance);
-                    if (lMin > distance)
-                    {
-                        lMin = distance;
-                        n1 = rElement.getNodeId(j);
-                        n2 = rElement.getNodeId(k);
-                    }
-                }
-            }
-        }
-
-        if (n1 == RConstants::eod || n2 == RConstants::eod || n1 == n2)
-        {
-            continue;
-        }
-
-        if (lMin <= RConstants::eps || (lMax/lMin) >= edgeRatio)
+        if (findSliverEdge(this->nodes,this->getElement(i),minAngle,n1,n2))
         {
             elementIDs.append(i);
-            nSlivers++;
         }
     }
-    elementIDs.reserve(int(nSlivers));
 
     RLogger::unindent();
 

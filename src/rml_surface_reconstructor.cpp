@@ -17,6 +17,9 @@ typedef RSurfaceReconstructor::Vec3 Vec3;
 namespace
 {
 
+//! Largest dihedral angle [deg] between a curved facet and its smooth neighbor.
+constexpr double SmoothFacetAngle = 20.0;
+
 inline Vec3 sub(const Vec3 &a, const Vec3 &b)
 {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
@@ -102,13 +105,13 @@ inline void eraseValue(std::vector<int> &values, int value)
 
 
 RSurfaceReconstructor::Options::Options()
-    : angleTolerance(R_DEG_TO_RAD(1.0))
+    : angleTolerance(R_DEG_TO_RAD(DefaultAngleTolerance))
     , distanceTolerance(0.0)
     , minEdgeLength(0.0)
-    , sliverAngle(R_DEG_TO_RAD(5.0))
+    , sliverAngle(R_DEG_TO_RAD(DefaultSliverAngle))
     , delaunay(false)
     , refine(false)
-    , qualityAngle(R_DEG_TO_RAD(20.0))
+    , qualityAngle(R_DEG_TO_RAD(DefaultQualityAngle))
     , maxEdgeLength(0.0)
 {
 }
@@ -179,7 +182,7 @@ RSurfaceReconstructor::RSurfaceReconstructor(const std::vector<RNode> &nodes,
 
     this->options.angleTolerance = std::clamp(this->options.angleTolerance,0.0,RConstants::pi/2.0);
     this->options.sliverAngle = std::clamp(this->options.sliverAngle,0.0,RConstants::pi/3.0);
-    this->options.qualityAngle = std::clamp(this->options.qualityAngle,0.0,R_DEG_TO_RAD(34.0));
+    this->options.qualityAngle = std::clamp(this->options.qualityAngle,0.0,R_DEG_TO_RAD(Options::MaxQualityAngle));
     if (this->options.maxEdgeLength < 0.0)
     {
         this->options.maxEdgeLength = 0.0;
@@ -1883,7 +1886,7 @@ void RSurfaceReconstructor::findPatches()
     {
         patchSizes[this->tris[t].patch]++;
     }
-    const double cosSmooth = std::cos(R_DEG_TO_RAD(20.0));
+    const double cosSmooth = std::cos(R_DEG_TO_RAD(SmoothFacetAngle));
     for (int t : order)
     {
         Patch &patch = this->patches[this->tris[t].patch];

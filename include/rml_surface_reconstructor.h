@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "rml_element.h"
 #include "rml_node.h"
 
 //! Reconstruction (retriangulation) of triangulated surfaces.
@@ -58,6 +59,15 @@ class RSurfaceReconstructor
         //! Reconstruction options.
         struct Options
         {
+            //! Default angle tolerance [deg].
+            static constexpr double DefaultAngleTolerance = 1.0;
+            //! Default sliver angle [deg].
+            static constexpr double DefaultSliverAngle = RElement::DefaultSliverAngle;
+            //! Default quality angle [deg].
+            static constexpr double DefaultQualityAngle = 20.0;
+            //! Largest quality angle [deg] - Delaunay refinement may not terminate above it.
+            static constexpr double MaxQualityAngle = 34.0;
+
             //! Angle tolerance [rad] - maximum angle between normals of
             //! coplanar triangles and between directions of collinear edges.
             double angleTolerance;
