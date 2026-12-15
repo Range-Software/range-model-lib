@@ -18,6 +18,7 @@
 #include "rml_point.h"
 #include "rml_surface.h"
 #include "rml_surface_reconstructor.h"
+#include "rml_surface_remesher.h"
 #include "rml_volume.h"
 #include "rml_results.h"
 #include "rml_mesh_input.h"
@@ -857,10 +858,14 @@ class RModel : public RProblem, public RResults
         //! Clear volume neighbors book.
         void clearVolumeNeighbors();
 
-        //! Fix sliver elements by merging nodes of their shortest edge.
+        //! Fix sliver elements.
         //! Sliver is an element with smallest angle below minAngle (in radians) or with coincident nodes.
-        //! Return number of affected elements.
-        uint fixSliverElements(double minAngle);
+        //! Coincident nodes are merged and collapsed elements are removed. Slivers among linear
+        //! triangles are removed by flipping and collapsing their edges only if the surface stays within
+        //! maxDeviation of the original one (zero means automatic) and its topology is preserved.
+        //! Number of slivers which could not be fixed is stored to nRemaining.
+        //! Return number of fixed elements.
+        uint fixSliverElements(double minAngle, double maxDeviation = 0.0, uint *nRemaining = nullptr);
 
         //! Fix element to group relations.
         //! Move elements from inapropriate to apropriate groups.
@@ -901,7 +906,12 @@ class RModel : public RProblem, public RResults
         bool boolUnion(uint nIterations, QList<uint> surfaceEntityIDs);
 
         //! Coarsen surface elements.
-        uint coarsenSurfaceElements(const std::vector<uint> surfaceIDs, double edgeLength, double elementArea);
+        //! Linear triangles with edge shorter than edgeLength or with area smaller than elementArea are
+        //! removed by collapsing their edges, unless topology of the surface would change, triangles would
+        //! fold or the surface would move by more than a half of edgeLength (or of the edge of an equilateral
+        //! triangle with elementArea). Number of small elements which were kept is stored to nRemaining.
+        //! Return number of removed elements.
+        uint coarsenSurfaceElements(const std::vector<uint> &surfaceIDs, double edgeLength, double elementArea, uint *nRemaining = nullptr);
 
         //! Tetrahedralize surface.
         uint tetrahedralizeSurface(const std::vector<uint> surfaceIDs);
@@ -916,6 +926,13 @@ class RModel : public RProblem, public RResults
         //! Throws RError if selected surfaces are attached to volume elements.
         RSurfaceReconstructor::Statistics reconstructSurfaces(const std::vector<uint> &surfaceIDs,
                                                               const RSurfaceReconstructor::Options &options = RSurfaceReconstructor::Options());
+
+        //! Remesh surfaces with well shaped triangles of size given by curvature (see RSurfaceRemesher).
+        //! Only linear triangles are processed, nodes and edges shared with any other
+        //! element (lines, points, unselected surfaces) are preserved.
+        //! Throws RError if selected surfaces are attached to volume elements.
+        RSurfaceRemesher::Statistics remeshSurfaces(const std::vector<uint> &surfaceIDs,
+                                                    const RSurfaceRemesher::Options &options = RSurfaceRemesher::Options());
 
         //! Generate nodal mesh sizes from spatial changes of the selected variable components.
         //! Zero/negligible gradients use maxValue; the strongest gradients approach minValue.
@@ -1037,6 +1054,24 @@ class RModel : public RProblem, public RResults
 
         //! Write to the binary file.
         void writeBinary(const QString &fileName) const;
+
+    protected:
+
+        //! Find linear triangles of given surfaces and nodes and edges they share with other elements.
+        //! elementSurfaces contains surface ID for found elements and RConstants::eod for the others.
+        //! If volumes are not allowed RError is thrown for surfaces attached to volume elements.
+        void findSurfaceTriangles(const std::vector<uint> &surfaceIDs,
+                                  bool allowVolumes,
+                                  std::vector<uint> &elementSurfaces,
+                                  std::vector<RSurfaceReconstructor::Triangle> &triangles,
+                                  std::vector<bool> &lockedNodes,
+                                  std::vector<std::pair<uint,uint>> &lockedEdges) const;
+
+        //! Replace triangles found by findSurfaceTriangles. IDs of new nodes follow existing nodes.
+        void replaceSurfaceTriangles(const std::vector<uint> &elementSurfaces,
+                                     const std::vector<std::pair<uint,RNode>> &movedNodes,
+                                     const std::vector<RNode> &newNodes,
+                                     const std::vector<RSurfaceReconstructor::Triangle> &newTriangles);
 
     protected:
 

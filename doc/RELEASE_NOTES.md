@@ -12,6 +12,14 @@
 
 ### Changed
 
+- `RModel::fixSliverElements()` and `RModel::coarsenSurfaceElements()` use
+  **RSurfaceRemesher** and change the surface only if its topology and shape are
+  preserved. Both optionally return the number of elements which were kept.
+  Triangles with coincident nodes are removed instead of being turned into lines.
+  Only linear triangles are changed, coincident nodes are merged for all elements
+- **RSurfaceReconstructor** does not split narrow curved facets longer than maximum
+  edge length, whose pieces would be slivers. Their number is returned in
+  `Statistics::nUnsplitStrips`
 - **Sliver elements are defined by their smallest angle** instead of the longest to
   shortest edge ratio. `RModel::findSliverElements()` and
   `RModel::fixSliverElements()` take the minimum angle in radians. Elements with
@@ -22,6 +30,11 @@
 
 ### Improvements
 
+- **RSurfaceRemesher** new, used by `RModel::remeshSurfaces()`: feature preserving,
+  curvature adaptive remeshing of triangulated surfaces by edge splits, collapses,
+  flips and smoothing along the original surface. Every triangle is checked to lie
+  within the maximum deviation of the original surface, and original nodes to lie
+  within it of the new one
 - **Surface and volume neighbor search uses a node to element table**.
   `RModel::findSurfaceNeighbors()` and `RModel::findVolumeNeighbors()` compare
   only elements sharing a corner node instead of all element pairs, run without

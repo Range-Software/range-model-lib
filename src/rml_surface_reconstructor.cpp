@@ -130,6 +130,7 @@ RSurfaceReconstructor::Statistics::Statistics()
     , nDelaunayFlips(0)
     , nInsertedNodes(0)
     , nSmoothedNodes(0)
+    , nUnsplitStrips(0)
 {
 }
 
@@ -1722,6 +1723,14 @@ void RSurfaceReconstructor::refineMesh(Statistics &statistics)
         }
     }
 
+    for (const Tri &tri : this->tris)
+    {
+        if (tri.alive && this->patches[tri.patch].strip)
+        {
+            statistics.nUnsplitStrips++;
+        }
+    }
+
     uint nSmoothed = this->smoothInsertedVertices();
     nFlipped += this->flipAllToDelaunay();
 
@@ -1772,6 +1781,7 @@ void RSurfaceReconstructor::findPatches()
         patch.e1 = normalized((std::abs(patch.normal.x) < 0.9) ? cross(patch.normal,Vec3{1.0,0.0,0.0}) : cross(patch.normal,Vec3{0.0,1.0,0.0}));
         patch.e2 = cross(patch.normal,patch.e1);
         patch.curvedFacet = false;
+        patch.strip = false;
 
         const int p = int(this->patches.size());
         this->patches.push_back(patch);
@@ -1891,6 +1901,7 @@ void RSurfaceReconstructor::findPatches()
     {
         Patch &patch = this->patches[this->tris[t].patch];
         patch.curvedFacet = false;
+        patch.strip = false;
         if (patchSizes[this->tris[t].patch] != 1 || !this->hasReliableNormal(t))
         {
             continue;
@@ -1912,7 +1923,20 @@ void RSurfaceReconstructor::findPatches()
             }
             patch.curvedFacet = (dot(n,normalized(this->findTriNormal(u))) > cosSmooth);
         }
+        // Pieces of a narrow curved facet would be slivers as well. A triangle gets narrower
+        // towards its vertex, so that a facet several times higher is still split to slivers.
+        if (patch.curvedFacet && this->options.maxEdgeLength > 0.0)
+        {
+            double longest = 0.0;
+            for (int i=0;i<3;i++)
+            {
+                longest = std::max(longest,norm(sub(this->points[this->tris[t].v[(i+1)%3]],this->points[this->tris[t].v[i]])));
+            }
+            const double height = areas[t] / longest;
+            patch.strip = (longest > this->options.maxEdgeLength && height < 4.0 * std::tan(this->options.sliverAngle) * this->options.maxEdgeLength);
+        }
     }
+
 }
 
 
@@ -1928,7 +1952,8 @@ bool RSurfaceReconstructor::isBadTri(int t) const
         lengths[i] = norm(sub(this->points[v[(i+1)%3]],this->points[v[i]]));
         longest = std::max(longest,lengths[i]);
     }
-    if (this->options.maxEdgeLength > 0.0 && longest > this->options.maxEdgeLength)
+    const Patch &patch = this->patches[this->tris[t].patch];
+    if (this->options.maxEdgeLength > 0.0 && longest > this->options.maxEdgeLength && !patch.strip)
     {
         return true;
     }
@@ -2028,9 +2053,26 @@ bool RSurfaceReconstructor::isBadTri(int t) const
 }
 
 
+bool RSurfaceReconstructor::isStripEdge(int a, int b) const
+{
+    if (this->options.maxEdgeLength <= 0.0)
+    {
+        return false;
+    }
+    for (int t : this->vertexTris[a])
+    {
+        if (triHas(this->tris[t].v,b) && this->tris[t].patch >= 0 && this->patches[this->tris[t].patch].strip)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 bool RSurfaceReconstructor::isSegmentToSplit(int a, int b) const
 {
-    if (this->isLockedEdge(a,b))
+    if (this->isLockedEdge(a,b) || this->isStripEdge(a,b))
     {
         return false;
     }
@@ -2043,7 +2085,7 @@ bool RSurfaceReconstructor::isSegmentToSplit(int a, int b) const
 
 bool RSurfaceReconstructor::findSegmentSplitPoint(int a, int b, Vec3 &point) const
 {
-    if (this->isLockedEdge(a,b))
+    if (this->isLockedEdge(a,b) || this->isStripEdge(a,b))
     {
         return false;
     }

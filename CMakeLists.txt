@@ -71,6 +71,7 @@ qt_add_library(range-model-lib
         src/rml_support_reaction.cpp
         src/rml_surface.cpp
         src/rml_surface_reconstructor.cpp
+        src/rml_surface_remesher.cpp
         src/rml_tetrahedron.cpp
         src/rml_time_solver.cpp
         src/rml_triangle.cpp
@@ -153,6 +154,7 @@ qt_add_library(range-model-lib
         include/rml_support_reaction.h
         include/rml_surface.h
         include/rml_surface_reconstructor.h
+        include/rml_surface_remesher.h
         include/rml_tetrahedron.h
         include/rml_time_solver.h
         include/rml_triangle.h

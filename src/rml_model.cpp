@@ -5787,40 +5787,98 @@ static bool findSliverEdge(const std::vector<RNode> &nodes, const RElement &rEle
     return RModel::isSliverAngle(findSliverAngle(nodes,rElement,n1,n2),minAngle);
 } /* findSliverEdge */
 
-uint RModel::fixSliverElements(double minAngle)
+uint RModel::fixSliverElements(double minAngle, double maxDeviation, uint *nRemaining)
 {
     RLogger::info("Fixing sliver elements\n");
     RLogger::indent();
+    QScopeGuard indentGuard([]{ RLogger::unindent(); });
     RLogger::info("Minimum angle = %g deg\n",R_RAD_TO_DEG(minAngle));
 
-    uint nAffected = 0;
+    uint nFixed = 0;
 
+    // Coincident nodes may be merged without changing the shape.
+    std::vector<RElementType> originalTypes(this->getNElements());
     for (uint i=0;i<this->getNElements();i++)
     {
-        uint n1 = RConstants::eod;
-        uint n2 = RConstants::eod;
-        if (!findSliverEdge(this->nodes,this->getElement(i),minAngle,n1,n2))
+        originalTypes[i] = this->getElement(i).getType();
+    }
+    for (uint i=0;i<this->getNElements();i++)
+    {
+        while (true)
+        {
+            uint n1 = RConstants::eod;
+            uint n2 = RConstants::eod;
+            if (findSliverAngle(this->nodes,this->getElement(i),n1,n2) < 0.0 ||
+                this->getNode(n1).getDistance(this->getNode(n2)) > RConstants::eps)
+            {
+                break;
+            }
+            const uint nNodes = this->getNNodes();
+            this->mergeNodes(n1,n2,true,true);
+            if (this->getNNodes() == nNodes)
+            {
+                break;
+            }
+        }
+    }
+    // Remove elements which have lost their dimension (quadrilateral may become a triangle).
+    QList<uint> collapsedIDs;
+    for (uint i=0;i<this->getNElements();i++)
+    {
+        const RElement &rElement = this->getElement(i);
+        const RElementType type = rElement.getType();
+        if (type == originalTypes[i] && !rElement.hasDuplicateNodes())
         {
             continue;
         }
-
-        try
+        nFixed++;
+        if (rElement.hasDuplicateNodes() ||
+            R_ELEMENT_TYPE_IS_SURFACE(type) != R_ELEMENT_TYPE_IS_SURFACE(originalTypes[i]) ||
+            R_ELEMENT_TYPE_IS_VOLUME(type) != R_ELEMENT_TYPE_IS_VOLUME(originalTypes[i]))
         {
-            this->mergeNodes(n1,n2,true,true);
+            collapsedIDs.push_back(i);
         }
-        catch (const RError &rError)
-        {
-            RLogger::unindent();
-            throw RError(RError::Type::Application,R_ERROR_REF,"Failed to merge nodes %u and %u. %s",n1,n2,rError.getMessage().toUtf8().constData());
-        }
+    }
+    if (!collapsedIDs.isEmpty())
+    {
+        this->removeElements(collapsedIDs,false);
+    }
 
-        nAffected++;
+    // Slivers among surface triangles.
+    std::vector<uint> surfaceIDs;
+    for (uint i=0;i<this->getNSurfaces();i++)
+    {
+        surfaceIDs.push_back(i);
+    }
+    std::vector<uint> elementSurfaces;
+    std::vector<RSurfaceReconstructor::Triangle> triangles;
+    std::vector<bool> lockedNodes;
+    std::vector<std::pair<uint,uint>> lockedEdges;
+    this->findSurfaceTriangles(surfaceIDs,true,elementSurfaces,triangles,lockedNodes,lockedEdges);
+
+    const uint nSlivers = uint(this->findSliverElements(minAngle).size());
+    if (nSlivers > 0 && !triangles.empty())
+    {
+        RSurfaceRemesher::Options options;
+        options.maxDeviation = maxDeviation;
+        RSurfaceRemesher remesher(this->nodes,triangles,lockedNodes,lockedEdges,options);
+        RSurfaceRemesher::Statistics statistics;
+        const std::vector<RSurfaceRemesher::Triangle> newTriangles = remesher.fixSlivers(minAngle,statistics);
+        if (statistics.nCollapsedEdges + statistics.nFlippedEdges > 0)
+        {
+            this->replaceSurfaceTriangles(elementSurfaces,remesher.getMovedNodes(),remesher.getNewNodes(),newTriangles);
+        }
     }
 
     this->fixElementGroupRelations();
 
-    RLogger::unindent();
-    return nAffected;
+    const uint nLeft = uint(this->findSliverElements(minAngle).size());
+    nFixed += (nSlivers > nLeft) ? nSlivers - nLeft : 0;
+    if (nRemaining)
+    {
+        *nRemaining = nLeft;
+    }
+    return nFixed;
 } /* RModel::fixSliverElements */
 
 
@@ -6637,116 +6695,41 @@ bool RModel::boolUnion(uint nIterations, QList<uint> surfaceEntityIDs)
 } /* RModel::boolUnion */
 
 
-uint RModel::coarsenSurfaceElements(const std::vector<uint> surfaceIDs, double edgeLength, double elementArea)
+uint RModel::coarsenSurfaceElements(const std::vector<uint> &surfaceIDs, double edgeLength, double elementArea, uint *nRemaining)
 {
-    std::vector<bool> ecBook;
-    ecBook.resize(this->getNElements(),false);
-    std::vector<bool> edBook;
-    edBook.resize(this->getNElements(),false);
+    RLogger::info("Coarsening surface elements\n");
+    RLogger::indent();
+    QScopeGuard indentGuard([]{ RLogger::unindent(); });
 
-    for (uint i=0;i<surfaceIDs.size();i++)
+    if (nRemaining)
     {
-        const RSurface &rSurface = this->getSurface(surfaceIDs[i]);
-        for (uint j=0;j<rSurface.size();j++)
-        {
-            ecBook[rSurface.get(j)] = true;
-        }
+        *nRemaining = 0;
+    }
+    if (edgeLength <= 0.0 && elementArea <= 0.0)
+    {
+        return 0;
     }
 
-    bool elementDeleted = false;
+    std::vector<uint> elementSurfaces;
+    std::vector<RSurfaceReconstructor::Triangle> triangles;
+    std::vector<bool> lockedNodes;
+    std::vector<std::pair<uint,uint>> lockedEdges;
+    this->findSurfaceTriangles(surfaceIDs,false,elementSurfaces,triangles,lockedNodes,lockedEdges);
 
-    RProgressInitialize("Coarsening surface elements",true);
-    uint nDeleted = 0;
-    do
+    RSurfaceRemesher::Options options;
+    options.maxDeviation = 0.5 * std::max(edgeLength,std::sqrt(4.0 * std::max(elementArea,0.0) / std::sqrt(3.0)));
+    RSurfaceRemesher remesher(this->nodes,triangles,lockedNodes,lockedEdges,options);
+    RSurfaceRemesher::Statistics statistics;
+    const std::vector<RSurfaceRemesher::Triangle> newTriangles = remesher.coarsen(edgeLength,elementArea,statistics);
+    if (nRemaining)
     {
-        elementDeleted = false;
-        for (uint i=0;i<this->getNElements();i++)
-        {
-            if (!ecBook[i])
-            {
-                continue;
-            }
-            if (edBook[i])
-            {
-                continue;
-            }
-            RProgressPrint(1.0);
-
-            const RElement &rElement = this->getElement(i);
-            if (!R_ELEMENT_TYPE_IS_SURFACE(rElement.getType()))
-            {
-                continue;
-            }
-
-            double length = 0.0;
-            uint np1 = 0;
-            uint np2 = 0;
-            if (!rElement.findShortestEdge(this->nodes,length,np1,np2))
-            {
-                continue;
-            }
-            uint node1 = rElement.getNodeId(np1);
-            uint node2 = rElement.getNodeId(np2);
-
-            if (length < edgeLength)
-            {
-                if (node1 != node2)
-                {
-                    this->mergeNodes(node1,node2,true,false);
-                }
-                edBook[i] = true;
-                elementDeleted = true;
-                nDeleted++;
-                continue;
-            }
-
-            double area = 0.0;
-            if (!rElement.findArea(this->nodes,area))
-            {
-                continue;
-            }
-
-            if (area < elementArea)
-            {
-                if (node1 != node2)
-                {
-                    this->mergeNodes(node1,node2,true,false);
-                }
-                edBook[i] = true;
-                elementDeleted = true;
-                nDeleted++;
-            }
-        }
-    } while (elementDeleted);
-
-    //! Delete elements with duplicate nodes.
-    for (uint i=0;i<this->getNElements();i++)
-    {
-        const RElement &rElement = this->getElement(i);
-        if (rElement.hasDuplicateNodes())
-        {
-            edBook[i] = true;
-            nDeleted++;
-        }
+        *nRemaining = statistics.nRemaining;
     }
-
-    QList<uint> elementIDs;
-    elementIDs.reserve(int(nDeleted));
-
-    for (uint i=0;i<edBook.size();i++)
+    if (newTriangles.size() < triangles.size())
     {
-        if (edBook[i])
-        {
-            elementIDs.push_back(i);
-        }
+        this->replaceSurfaceTriangles(elementSurfaces,remesher.getMovedNodes(),remesher.getNewNodes(),newTriangles);
     }
-    RProgressFinalize("Done");
-
-    this->removeElements(elementIDs,false);
-
-    this->purgeUnusedNodes();
-
-    return nDeleted;
+    return uint(triangles.size() - newTriangles.size());
 } /* RModel::coarsenSurfaceElements */
 
 
@@ -6811,14 +6794,15 @@ uint RModel::tetrahedralizeSurface(const std::vector<uint> surfaceIDs)
 } /* RModel::tetrahedralizeSurface */
 
 
-RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<uint> &surfaceIDs, const RSurfaceReconstructor::Options &options)
+void RModel::findSurfaceTriangles(const std::vector<uint> &surfaceIDs,
+                                  bool allowVolumes,
+                                  std::vector<uint> &elementSurfaces,
+                                  std::vector<RSurfaceReconstructor::Triangle> &triangles,
+                                  std::vector<bool> &lockedNodes,
+                                  std::vector<std::pair<uint,uint>> &lockedEdges) const
 {
-    RLogger::info("Reconstructing surfaces\n");
-    RLogger::indent();
-    QScopeGuard indentGuard([]{ RLogger::unindent(); });
-
     // Select linear triangles of given surfaces.
-    std::vector<uint> elementSurfaces(this->getNElements(),RConstants::eod);
+    elementSurfaces.assign(this->getNElements(),RConstants::eod);
     uint nSkipped = 0;
     for (uint surfaceID : surfaceIDs)
     {
@@ -6847,7 +6831,7 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
     }
 
     std::vector<bool> selectedNodes(this->getNNodes(),false);
-    std::vector<RSurfaceReconstructor::Triangle> triangles;
+    triangles.clear();
     for (uint i=0;i<this->getNElements();i++)
     {
         if (elementSurfaces[i] == RConstants::eod)
@@ -6866,8 +6850,8 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
     }
 
     // Lock nodes and edges shared with other elements.
-    std::vector<bool> lockedNodes(this->getNNodes(),false);
-    std::vector<std::pair<uint,uint>> lockedEdges;
+    lockedNodes.assign(this->getNNodes(),false);
+    lockedEdges.clear();
     for (uint i=0;i<this->getNElements();i++)
     {
         if (elementSurfaces[i] != RConstants::eod)
@@ -6884,9 +6868,9 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
         {
             continue;
         }
-        if (R_ELEMENT_TYPE_IS_VOLUME(rElement.getType()))
+        if (!allowVolumes && R_ELEMENT_TYPE_IS_VOLUME(rElement.getType()))
         {
-            throw RError(RError::Type::InvalidInput,R_ERROR_REF,"Selected surfaces are attached to volume elements. Remove volume mesh before reconstructing surfaces.");
+            throw RError(RError::Type::InvalidInput,R_ERROR_REF,"Selected surfaces are attached to volume elements. Remove volume mesh before changing surfaces.");
         }
         for (uint j=0;j<rElement.size();j++)
         {
@@ -6905,11 +6889,14 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
             }
         }
     }
+} /* RModel::findSurfaceTriangles */
 
-    RSurfaceReconstructor reconstructor(this->nodes,triangles,lockedNodes,lockedEdges,options);
-    RSurfaceReconstructor::Statistics statistics;
-    std::vector<RSurfaceReconstructor::Triangle> newTriangles = reconstructor.reconstruct(statistics);
 
+void RModel::replaceSurfaceTriangles(const std::vector<uint> &elementSurfaces,
+                                     const std::vector<std::pair<uint,RNode>> &movedNodes,
+                                     const std::vector<RNode> &newNodes,
+                                     const std::vector<RSurfaceReconstructor::Triangle> &newTriangles)
+{
     // Replace selected triangles.
     std::vector<uint> elementBook(this->getNElements(),0);
     for (uint i=0;i<this->getNElements();i++)
@@ -6921,8 +6908,13 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
     }
     this->removeElementsByBook(elementBook);
 
-    // New nodes (quality refinement) follow existing nodes.
-    for (const RNode &rNode : reconstructor.getNewNodes())
+    for (const std::pair<uint,RNode> &rMoved : movedNodes)
+    {
+        this->setNode(rMoved.first,rMoved.second);
+    }
+
+    // New nodes follow existing nodes.
+    for (const RNode &rNode : newNodes)
     {
         this->addNode(rNode);
     }
@@ -6942,6 +6934,25 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
     // Element connectivity has changed.
     this->clearSurfaceNeighbors();
     this->clearVolumeNeighbors();
+} /* RModel::replaceSurfaceTriangles */
+
+
+RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<uint> &surfaceIDs, const RSurfaceReconstructor::Options &options)
+{
+    RLogger::info("Reconstructing surfaces\n");
+    RLogger::indent();
+    QScopeGuard indentGuard([]{ RLogger::unindent(); });
+
+    std::vector<uint> elementSurfaces;
+    std::vector<RSurfaceReconstructor::Triangle> triangles;
+    std::vector<bool> lockedNodes;
+    std::vector<std::pair<uint,uint>> lockedEdges;
+    this->findSurfaceTriangles(surfaceIDs,false,elementSurfaces,triangles,lockedNodes,lockedEdges);
+
+    RSurfaceReconstructor reconstructor(this->nodes,triangles,lockedNodes,lockedEdges,options);
+    RSurfaceReconstructor::Statistics statistics;
+    const std::vector<RSurfaceReconstructor::Triangle> newTriangles = reconstructor.reconstruct(statistics);
+    this->replaceSurfaceTriangles(elementSurfaces,{},reconstructor.getNewNodes(),newTriangles);
 
     for (uint surfaceID : surfaceIDs)
     {
@@ -6953,6 +6964,27 @@ RSurfaceReconstructor::Statistics RModel::reconstructSurfaces(const std::vector<
 
     return statistics;
 } /* RModel::reconstructSurfaces */
+
+
+RSurfaceRemesher::Statistics RModel::remeshSurfaces(const std::vector<uint> &surfaceIDs, const RSurfaceRemesher::Options &options)
+{
+    RLogger::info("Remeshing surfaces\n");
+    RLogger::indent();
+    QScopeGuard indentGuard([]{ RLogger::unindent(); });
+
+    std::vector<uint> elementSurfaces;
+    std::vector<RSurfaceReconstructor::Triangle> triangles;
+    std::vector<bool> lockedNodes;
+    std::vector<std::pair<uint,uint>> lockedEdges;
+    this->findSurfaceTriangles(surfaceIDs,false,elementSurfaces,triangles,lockedNodes,lockedEdges);
+
+    RSurfaceRemesher remesher(this->nodes,triangles,lockedNodes,lockedEdges,options);
+    RSurfaceRemesher::Statistics statistics;
+    const std::vector<RSurfaceRemesher::Triangle> newTriangles = remesher.remesh(statistics);
+    this->replaceSurfaceTriangles(elementSurfaces,remesher.getMovedNodes(),remesher.getNewNodes(),newTriangles);
+
+    return statistics;
+} /* RModel::remeshSurfaces */
 
 
 RRVector RModel::generateMeshSizeFunction(const QSet<RVariableType> variableTypes, double minValue, double maxValue, double trimValueRatio) const

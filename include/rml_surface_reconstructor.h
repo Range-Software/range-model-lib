@@ -43,7 +43,8 @@
 //!     are split when encroached. New nodes lie on the existing surface,
 //!     feature lines are split on their straight segments, so the shape is
 //!     preserved. Inserted nodes inside planar patches are finally smoothed
-//!     within their patch. Locked edges are never split.
+//!     within their patch. Locked edges are never split and neither are edges of
+//!     narrow strips of curved surfaces whose pieces would be slivers.
 //!
 //! Locked nodes and edges (shared with elements outside of the processed set)
 //! are always preserved, boundaries and interfaces between surfaces are never
@@ -123,6 +124,8 @@ class RSurfaceReconstructor
             uint nInsertedNodes;
             //! Number of inserted nodes moved by smoothing.
             uint nSmoothedNodes;
+            //! Number of narrow curved triangles longer than maximum edge length which were not split.
+            uint nUnsplitStrips;
 
             //! Constructor.
             Statistics();
@@ -163,6 +166,9 @@ class RSurfaceReconstructor
             //! Single triangle of a curved surface (smooth neighbors) - can not be refined
             //! without changing the shape, refinement would only spread over the surface.
             bool curvedFacet;
+            //! Curved facet so narrow that its pieces not longer than maximum edge length
+            //! would be slivers as well - its edges are not split.
+            bool strip;
         };
 
         //! Model nodes.
@@ -263,6 +269,9 @@ class RSurfaceReconstructor
 
         //! Check if triangle needs refinement.
         bool isBadTri(int t) const;
+
+        //! Check if edge belongs to a narrow strip of a curved surface, which is not split.
+        bool isStripEdge(int a, int b) const;
 
         //! Check if segment a-b needs to be split (encroached or too long).
         bool isSegmentToSplit(int a, int b) const;

@@ -23,6 +23,7 @@ set(range_model_lib_tests
     tst_step
     tst_surface_normals
     tst_surface_reconstruction
+    tst_surface_remeshing
     tst_entity_group_data
     tst_model_file_version
     tst_smoothed_variable
