@@ -2,6 +2,7 @@
 #define RML_ACOUSTIC_SETUP_H
 
 #include <QString>
+#include <QJsonObject>
 
 #define R_ACOUSTIC_FREQUENCY_DEFAULT_START 20.0
 #define R_ACOUSTIC_FREQUENCY_DEFAULT_STEP  20.0
@@ -114,6 +115,12 @@ class RAcousticSetup
 
         //! Return acoustic analysis type name.
         static const QString &getAnalysisTypeName(RAcousticAnalysisType analysisType);
+
+        //! Create acoustic setup object from Json.
+        static RAcousticSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from acoustic setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

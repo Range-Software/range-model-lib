@@ -1,6 +1,7 @@
 #ifndef RML_MESH_SETUP_H
 #define RML_MESH_SETUP_H
 
+#include <QJsonObject>
 #include <QSet>
 
 #include "rml_variable.h"
@@ -59,6 +60,12 @@ class RMeshSetup
 
         //! Convert to printable string.
         QString toString() const;
+
+        //! Create mesh setup object from Json.
+        static RMeshSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from mesh setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

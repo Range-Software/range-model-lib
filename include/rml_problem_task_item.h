@@ -1,6 +1,8 @@
 #ifndef RML_PROBLEM_TASK_ITEM_H
 #define RML_PROBLEM_TASK_ITEM_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_problem_type.h"
@@ -103,6 +105,12 @@ class RProblemTaskItem
 
         //! Generate default problem tree from given problem type mask.
         static RProblemTaskItem generateDefaultTree(RProblemTypeMask problemTypeMask, bool transient = false);
+
+        //! Create problem task item object from Json.
+        static RProblemTaskItem fromJson(const QJsonObject &json);
+
+        //! Create Json from problem task item object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

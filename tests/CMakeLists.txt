@@ -26,6 +26,7 @@ set(range_model_lib_tests
     tst_surface_remeshing
     tst_entity_group_data
     tst_model_file_version
+    tst_model_json
     tst_smoothed_variable
     tst_mesh_size_function
     tst_mesh_keep_results

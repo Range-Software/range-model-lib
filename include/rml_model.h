@@ -1,6 +1,8 @@
 #ifndef RML_MODEL_H
 #define RML_MODEL_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include <rbl_bvector.h>
@@ -147,6 +149,12 @@ class RModel : public RProblem, public RResults
 
         //! Update model data.
         void update(const RModel &rModel);
+
+        //! Create model object from Json.
+        static RModel fromJson(const QJsonObject &json);
+
+        //! Create Json from model object.
+        QJsonObject toJson() const;
 
         //! Read mesh from the file.
         void read(const QString &fileName);

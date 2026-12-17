@@ -2,6 +2,7 @@
 
 #include <rbl_error.h>
 
+#include "rml_json.h"
 #include "rml_stress_setup.h"
 
 static QString stressTransientTypeNames [R_STRESS_TRANSIENT_N_TYPES] =
@@ -86,4 +87,29 @@ const QString &RStressSetup::getTransientTypeName(RStressTransientType transient
 {
     R_ERROR_ASSERT(R_STRESS_TRANSIENT_TYPE_IS_VALID(transientType));
     return stressTransientTypeNames[transientType];
+}
+
+RStressSetup RStressSetup::fromJson(const QJsonObject &json)
+{
+    RStressSetup stressSetup;
+
+    if (int value = 0; RJson::read(json,"transientType",value) && R_STRESS_TRANSIENT_TYPE_IS_VALID(value))
+    {
+        stressSetup.transientType = RStressTransientType(value);
+    }
+    RJson::read(json,"hhtAlpha",stressSetup.hhtAlpha);
+    RJson::read(json,"lumpedMass",stressSetup.lumpedMass);
+
+    return stressSetup;
+}
+
+QJsonObject RStressSetup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["transientType"] = int(this->transientType);
+    jObject["hhtAlpha"] = RJson::fromDouble(this->hhtAlpha);
+    jObject["lumpedMass"] = this->lumpedMass;
+
+    return jObject;
 }

@@ -28,6 +28,7 @@ qt_add_library(range-model-lib
         src/rml_interpolated_entity.cpp
         src/rml_interpolated_node.cpp
         src/rml_iso.cpp
+        src/rml_json.h
         src/rml_line.cpp
         src/rml_material.cpp
         src/rml_material_property.cpp

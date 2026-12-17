@@ -1,6 +1,8 @@
 #ifndef RML_ENTITY_GROUP_H
 #define RML_ENTITY_GROUP_H
 
+#include <QJsonObject>
+
 #include "rml_entity_group_data.h"
 
 //! Entity group types.
@@ -133,6 +135,12 @@ class REntityGroup
 
         //! Check if provided entity group type is interpolated element group type.
         static bool typeIsInterpolatedElementGroup ( REntityGroupType elementGroupType );
+
+        //! Create entity group object from Json.
+        static REntityGroup fromJson(const QJsonObject &json);
+
+        //! Create Json from entity group object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

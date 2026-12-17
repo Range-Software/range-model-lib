@@ -3,6 +3,7 @@
 #include <rbl_error.h>
 
 #include "rml_acoustic_setup.h"
+#include "rml_json.h"
 
 static QString acousticAnalysisTypeNames [R_ACOUSTIC_ANALYSIS_N_TYPES] =
 {
@@ -139,4 +140,35 @@ const QString &RAcousticSetup::getAnalysisTypeName(RAcousticAnalysisType analysi
 {
     R_ERROR_ASSERT(R_ACOUSTIC_ANALYSIS_TYPE_IS_VALID(analysisType));
     return acousticAnalysisTypeNames[analysisType];
+}
+
+RAcousticSetup RAcousticSetup::fromJson(const QJsonObject &json)
+{
+    RAcousticSetup acousticSetup;
+
+    if (int value = 0; RJson::read(json,"analysisType",value) && R_ACOUSTIC_ANALYSIS_TYPE_IS_VALID(value))
+    {
+        acousticSetup.analysisType = RAcousticAnalysisType(value);
+    }
+    RJson::read(json,"frequencyStart",acousticSetup.frequencyStart);
+    RJson::read(json,"frequencyStep",acousticSetup.frequencyStep);
+    RJson::read(json,"nFrequencies",acousticSetup.nFrequencies);
+    RJson::read(json,"referencePressure",acousticSetup.referencePressure);
+    RJson::read(json,"frequencyIndex",acousticSetup.frequencyIndex);
+
+    return acousticSetup;
+}
+
+QJsonObject RAcousticSetup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["analysisType"] = int(this->analysisType);
+    jObject["frequencyStart"] = RJson::fromDouble(this->frequencyStart);
+    jObject["frequencyStep"] = RJson::fromDouble(this->frequencyStep);
+    jObject["nFrequencies"] = qint64(this->nFrequencies);
+    jObject["referencePressure"] = RJson::fromDouble(this->referencePressure);
+    jObject["frequencyIndex"] = qint64(this->frequencyIndex);
+
+    return jObject;
 }

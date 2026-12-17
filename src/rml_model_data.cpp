@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_model_data.h"
 
 RModelData::RModelData()
@@ -37,4 +38,22 @@ bool RModelData::getSelected(void) const
 void RModelData::setSelected(bool selected)
 {
     this->selected = selected;
+}
+
+RModelData RModelData::fromJson(const QJsonObject &json)
+{
+    RModelData modelData;
+
+    RJson::read(json,"selected",modelData.selected);
+
+    return modelData;
+}
+
+QJsonObject RModelData::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["selected"] = this->selected;
+
+    return jObject;
 }

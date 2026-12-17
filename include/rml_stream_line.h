@@ -1,6 +1,8 @@
 #ifndef RML_STREAM_LINE_H
 #define RML_STREAM_LINE_H
 
+#include <QJsonObject>
+
 #include "rml_variable.h"
 #include "rml_interpolated_entity.h"
 
@@ -49,6 +51,12 @@ class RStreamLine : public RInterpolatedEntity
 
         //! Set position vector.
         void setPosition ( const RR3Vector &position );
+
+        //! Create stream line object from Json.
+        static RStreamLine fromJson(const QJsonObject &json);
+
+        //! Create Json from stream line object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

@@ -2,6 +2,7 @@
 #include <rbl_utils.h>
 
 #include "rml_condition.h"
+#include "rml_json.h"
 
 RCondition::RCondition ()
     : applyOnPoint(false)
@@ -195,3 +196,35 @@ RCondition & RCondition::operator = (const RCondition &condition)
     this->_init (&condition);
     return (*this);
 } /* RCondition::operator = */
+
+
+RCondition RCondition::fromJson(const QJsonObject &json)
+{
+    RCondition condition;
+
+    RJson::read(json,"name",condition.name);
+    RJson::readObjects(json,"components",condition.components);
+    RJson::read(json,"applyOnPoint",condition.applyOnPoint);
+    RJson::read(json,"applyOnLine",condition.applyOnLine);
+    RJson::read(json,"applyOnSurface",condition.applyOnSurface);
+    RJson::read(json,"applyOnVolume",condition.applyOnVolume);
+    RJson::read(json,"problemTypeMask",condition.problemTypeMask);
+
+    return condition;
+} /* RCondition::fromJson */
+
+
+QJsonObject RCondition::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["name"] = this->name;
+    jObject["components"] = RJson::fromObjects(this->components);
+    jObject["applyOnPoint"] = this->applyOnPoint;
+    jObject["applyOnLine"] = this->applyOnLine;
+    jObject["applyOnSurface"] = this->applyOnSurface;
+    jObject["applyOnVolume"] = this->applyOnVolume;
+    jObject["problemTypeMask"] = this->problemTypeMask;
+
+    return jObject;
+} /* RCondition::toJson */

@@ -1,6 +1,8 @@
 #ifndef RML_SURFACE_H
 #define RML_SURFACE_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_element.h"
@@ -63,6 +65,12 @@ class RSurface : public RElementGroup
 
         //! Assignment operator.
         RSurface & operator = ( const RSurface &surface );
+
+        //! Create surface object from Json.
+        static RSurface fromJson(const QJsonObject &json);
+
+        //! Create Json from surface object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

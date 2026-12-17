@@ -2,6 +2,7 @@
 #define RML_PROBLEM_H
 
 #include <QString>
+#include <QJsonObject>
 #include <QMap>
 
 #include "rml_problem_setup.h"
@@ -127,6 +128,12 @@ class RProblem
         //! Sort list of problem types into order in which they should be solved.
         //! Required and solve-after problem types come first, otherwise the order is kept.
         static void sortTypesByDependency(std::vector<RProblemType> &problemTypes);
+
+        //! Create problem object from Json.
+        static RProblem fromJson(const QJsonObject &json);
+
+        //! Create Json from problem object.
+        QJsonObject toJson() const;
 
 };
 

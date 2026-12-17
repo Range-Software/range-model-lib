@@ -1,6 +1,8 @@
 #ifndef RML_BOUNDARY_CONDITION_H
 #define RML_BOUNDARY_CONDITION_H
 
+#include <QJsonObject>
+
 #include <rbl_r3vector.h>
 
 #include "rml_condition.h"
@@ -202,6 +204,12 @@ class RBoundaryCondition : public RCondition
         //! entity they sit on, so they start out holding the properties of air;
         //! everything else starts at the initial value of its variable.
         static double getDefaultComponentValue ( RBoundaryConditionType type, RVariableType variableType );
+
+        //! Create boundary condition object from Json.
+        static RBoundaryCondition fromJson(const QJsonObject &json);
+
+        //! Create Json from boundary condition object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

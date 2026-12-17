@@ -5,6 +5,7 @@
 
 #include "rml_monitoring_point.h"
 #include "rml_file_io.h"
+#include "rml_json.h"
 #include "rml_save_file.h"
 
 void RMonitoringPoint::_init(const RMonitoringPoint *pMonitoringPoint)
@@ -144,4 +145,27 @@ void RMonitoringPoint::readRecordFromFile(RFile &in, unsigned int &iteration, RR
     RFileIO::readAscii(in,(*this));
     RFileIO::readAscii(in,iteration);
     RFileIO::readAscii(in,valueVector,true);
+}
+
+RMonitoringPoint RMonitoringPoint::fromJson(const QJsonObject &json)
+{
+    RMonitoringPoint monitoringPoint;
+
+    if (QString typeId; RJson::read(json,"variableType",typeId))
+    {
+        monitoringPoint.variableType = RVariable::getTypeFromId(typeId);
+    }
+    RJson::read(json,"position",monitoringPoint.position);
+
+    return monitoringPoint;
+}
+
+QJsonObject RMonitoringPoint::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["variableType"] = RVariable::getId(this->variableType);
+    jObject["position"] = RJson::fromVector(this->position);
+
+    return jObject;
 }

@@ -1,5 +1,6 @@
 #include <rbl_utils.h>
 
+#include "rml_json.h"
 #include "rml_matrix_solver_conf.h"
 
 typedef struct _RMatrixSolverDesc
@@ -136,4 +137,34 @@ const QString &RMatrixSolverConf::getName(RMatrixSolverType type)
 const QString &RMatrixSolverConf::getId(RMatrixSolverType type)
 {
     return matrixSolverDesc[type].id;
+}
+
+RMatrixSolverConf RMatrixSolverConf::fromJson(const QJsonObject &json)
+{
+    RMatrixSolverConf matrixSolverConf;
+
+    if (int type = 0; RJson::read(json,"type",type) && type >= RMatrixSolverConf::None && type < RMatrixSolverConf::NTypes)
+    {
+        // Default values depend on the type.
+        matrixSolverConf = RMatrixSolverConf(type);
+    }
+    RJson::read(json,"nInnerIterations",matrixSolverConf.nInnerIterations);
+    RJson::read(json,"nOuterIterations",matrixSolverConf.nOuterIterations);
+    RJson::read(json,"solverCvgValue",matrixSolverConf.solverCvgValue);
+    RJson::read(json,"outputFrequency",matrixSolverConf.outputFrequency);
+
+    return matrixSolverConf;
+}
+
+QJsonObject RMatrixSolverConf::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["type"] = this->type;
+    jObject["nInnerIterations"] = qint64(this->nInnerIterations);
+    jObject["nOuterIterations"] = qint64(this->nOuterIterations);
+    jObject["solverCvgValue"] = RJson::fromDouble(this->solverCvgValue);
+    jObject["outputFrequency"] = qint64(this->outputFrequency);
+
+    return jObject;
 }

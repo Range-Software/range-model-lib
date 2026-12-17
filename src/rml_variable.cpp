@@ -4,6 +4,7 @@
 
 #include <rbl_error.h>
 
+#include "rml_json.h"
 #include "rml_problem_type.h"
 #include "rml_variable.h"
 
@@ -829,3 +830,70 @@ bool RVariable::checkVectorTypes(RVariableType typeA1,
     }
     return false;
 } /* RVariable::checkVectorTypes */
+
+
+RVariable RVariable::fromJson(const QJsonObject &json)
+{
+    RVariable variable;
+
+    if (QString typeId; RJson::read(json,"type",typeId))
+    {
+        variable.type = RVariable::getTypeFromId(typeId);
+    }
+    if (int value = 0; RJson::read(json,"applyType",value) && R_VARIABLE_APPLY_TYPE_IS_VALID(value))
+    {
+        variable.applyType = RVariableApplyType(value);
+    }
+    RJson::read(json,"name",variable.name);
+    RJson::read(json,"units",variable.units);
+    if (const QJsonValue v = json["vectors"]; v.isArray())
+    {
+        const QJsonArray jArray = v.toArray();
+
+        variable.values.clear();
+        variable.values.resize(std::size_t(jArray.size()));
+        for (qsizetype i=0; i<jArray.size(); i++)
+        {
+            const QJsonObject jVector = jArray.at(i).toObject();
+            RValueVector &valueVector = variable.values[std::size_t(i)];
+
+            if (QString name; RJson::read(jVector,"name",name))
+            {
+                valueVector.setName(name);
+            }
+            if (QString units; RJson::read(jVector,"units",units))
+            {
+                valueVector.setUnits(units);
+            }
+            RJson::read(jVector,"values",valueVector.getDataVector());
+        }
+    }
+    RJson::readObject(json,"data",variable.variableData);
+
+    return variable;
+} /* RVariable::fromJson */
+
+
+QJsonObject RVariable::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["type"] = RVariable::getId(this->type);
+    jObject["applyType"] = int(this->applyType);
+    jObject["name"] = this->name;
+    jObject["units"] = this->units;
+    QJsonArray jArray;
+    for (const RValueVector &valueVector : this->values)
+    {
+        QJsonObject jVector;
+        jVector["name"] = valueVector.getName();
+        jVector["units"] = valueVector.getUnits();
+        jVector["values"] = RJson::fromVector(valueVector.getDataVector());
+
+        jArray.append(jVector);
+    }
+    jObject["vectors"] = jArray;
+    jObject["data"] = this->variableData.toJson();
+
+    return jObject;
+} /* RVariable::toJson */

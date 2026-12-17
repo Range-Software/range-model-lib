@@ -2,6 +2,7 @@
 #define RML_CONDITION_COMPONENT_H
 
 #include <QString>
+#include <QJsonObject>
 
 #include <rbl_value_table.h>
 
@@ -86,6 +87,12 @@ class RConditionComponent : public RValueTable
         //! Assignment operator.
         RConditionComponent & operator =
                       ( const RConditionComponent &conditionComponent );
+
+        //! Create condition component object from Json.
+        static RConditionComponent fromJson(const QJsonObject &json);
+
+        //! Create Json from condition component object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

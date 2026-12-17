@@ -3,6 +3,7 @@
 #include <rbl_error.h>
 #include <rbl_utils.h>
 
+#include "rml_json.h"
 #include "rml_time_solver.h"
 
 static QString timeApproximationNames [R_TIME_MARCH_N_TYPES] =
@@ -315,3 +316,42 @@ std::vector<double> RTimeSolver::findTimesVector(uint nTimeSteps, double startTi
 
     return timesVector;
 } /* RTimeSolver::findTimesVector */
+
+
+RTimeSolver RTimeSolver::fromJson(const QJsonObject &json)
+{
+    RTimeSolver timeSolver;
+
+    RJson::read(json,"enabled",timeSolver.enabled);
+    if (int value = 0; RJson::read(json,"timeMarchApproximation",value) && R_TIME_MARCH_APPROXIMATION_TYPE_IS_VALID(value))
+    {
+        timeSolver.timeMarchApproximation = RTimeMarchApproximation(value);
+    }
+    RJson::read(json,"times",timeSolver.times);
+    RJson::read(json,"inputNTimeSteps",timeSolver.inputNTimeSteps);
+    RJson::read(json,"inputStartTime",timeSolver.inputStartTime);
+    RJson::read(json,"inputTimeStepSize",timeSolver.inputTimeStepSize);
+    RJson::read(json,"currentTimeStep",timeSolver.currentTimeStep);
+    RJson::read(json,"computedTime",timeSolver.computedTime);
+    RJson::read(json,"outputFrequency",timeSolver.outputFrequency);
+
+    return timeSolver;
+} /* RTimeSolver::fromJson */
+
+
+QJsonObject RTimeSolver::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["enabled"] = this->enabled;
+    jObject["timeMarchApproximation"] = int(this->timeMarchApproximation);
+    jObject["times"] = RJson::fromVector(this->times);
+    jObject["inputNTimeSteps"] = qint64(this->inputNTimeSteps);
+    jObject["inputStartTime"] = RJson::fromDouble(this->inputStartTime);
+    jObject["inputTimeStepSize"] = RJson::fromDouble(this->inputTimeStepSize);
+    jObject["currentTimeStep"] = qint64(this->currentTimeStep);
+    jObject["computedTime"] = RJson::fromDouble(this->computedTime);
+    jObject["outputFrequency"] = qint64(this->outputFrequency);
+
+    return jObject;
+} /* RTimeSolver::toJson */

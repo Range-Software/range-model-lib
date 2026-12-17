@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_particle_setup.h"
 
 void RParticleSetup::_init(const RParticleSetup *pParticleSetup)
@@ -61,4 +62,24 @@ QString RParticleSetup::toString() const
 {
     return "{ Maximum saturation: " + QString::number(this->maximumSaturation)
             + ", Diffusion coefficient: " + QString::number(this->diffusionCoefficient) + " }";
+}
+
+RParticleSetup RParticleSetup::fromJson(const QJsonObject &json)
+{
+    RParticleSetup particleSetup;
+
+    RJson::read(json,"maximumSaturation",particleSetup.maximumSaturation);
+    RJson::read(json,"diffusionCoefficient",particleSetup.diffusionCoefficient);
+
+    return particleSetup;
+}
+
+QJsonObject RParticleSetup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["maximumSaturation"] = RJson::fromDouble(this->maximumSaturation);
+    jObject["diffusionCoefficient"] = RJson::fromDouble(this->diffusionCoefficient);
+
+    return jObject;
 }

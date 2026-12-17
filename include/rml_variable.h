@@ -1,6 +1,8 @@
 #ifndef RML_VARIABLE_H
 #define RML_VARIABLE_H
 
+#include <QJsonObject>
+
 #include <rbl_value_vector.h>
 
 #include "rml_problem_type.h"
@@ -340,6 +342,12 @@ class RVariable
         static const QString guessVectorUnits(RVariableType type1,
                                               RVariableType type2,
                                               RVariableType type3 = R_VARIABLE_NONE);
+
+        //! Create variable object from Json.
+        static RVariable fromJson(const QJsonObject &json);
+
+        //! Create Json from variable object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

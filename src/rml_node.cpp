@@ -1,5 +1,6 @@
 #include <cmath>
 
+#include "rml_json.h"
 #include "rml_node.h"
 
 
@@ -177,3 +178,27 @@ void RNode::print(void) const
 {
     this->toVector().print(true,true);
 } /*RNode::print */
+
+
+RNode RNode::fromJson(const QJsonObject &json)
+{
+    RNode node;
+
+    RJson::read(json,"x",node.x);
+    RJson::read(json,"y",node.y);
+    RJson::read(json,"z",node.z);
+
+    return node;
+} /* RNode::fromJson */
+
+
+QJsonObject RNode::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["x"] = RJson::fromDouble(this->x);
+    jObject["y"] = RJson::fromDouble(this->y);
+    jObject["z"] = RJson::fromDouble(this->z);
+
+    return jObject;
+} /* RNode::toJson */

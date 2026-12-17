@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_stream_line.h"
 
 const QString RStreamLine::defaultName("Stream line");
@@ -53,4 +54,28 @@ const RR3Vector &RStreamLine::getPosition(void) const
 void RStreamLine::setPosition(const RR3Vector &position)
 {
     this->position = position;
+}
+
+RStreamLine RStreamLine::fromJson(const QJsonObject &json)
+{
+    RStreamLine streamLine;
+
+    static_cast<REntityGroup&>(streamLine) = REntityGroup::fromJson(json);
+    if (QString typeId; RJson::read(json,"variableType",typeId))
+    {
+        streamLine.variableType = RVariable::getTypeFromId(typeId);
+    }
+    RJson::read(json,"position",streamLine.position);
+
+    return streamLine;
+}
+
+QJsonObject RStreamLine::toJson() const
+{
+    QJsonObject jObject = this->REntityGroup::toJson();
+
+    jObject["variableType"] = RVariable::getId(this->variableType);
+    jObject["position"] = RJson::fromVector(this->position);
+
+    return jObject;
 }

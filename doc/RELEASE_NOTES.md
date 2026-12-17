@@ -1,3 +1,21 @@
+## Version 2.1.0
+
+### Improvements
+
+- **RModel** new `fromJson()` and `toJson()`: convert a model to a Json object and back.
+  The object holds everything saved in the binary model file, and also the point sizes of
+  scalar fields:
+  - classes the model consists of (nodes, elements, entity groups, conditions, problem
+    setup, results and others) have their own `fromJson()` and `toJson()`, as **RMaterial**
+    already had
+  - missing values and values of a wrong type keep their defaults
+  - numbers which are not finite are stored as strings `"nan"`, `"inf"` and `"-inf"`
+  - `fromJson()` does not check the mesh or repair element neighbors as `RModel::read()`
+    does
+- Added unit test `tst_model_json`
+
+---
+
 ## Version 2.0.0
 
 ### Compatibility

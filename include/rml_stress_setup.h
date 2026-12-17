@@ -2,6 +2,7 @@
 #define RML_STRESS_SETUP_H
 
 #include <QString>
+#include <QJsonObject>
 
 //! Hilber-Hughes-Taylor alpha of plain Newmark (no numerical dissipation).
 #define R_STRESS_HHT_ALPHA_DEFAULT   0.0
@@ -80,6 +81,12 @@ class RStressSetup
 
         //! Return transient analysis type name.
         static const QString &getTransientTypeName(RStressTransientType transientType);
+
+        //! Create stress setup object from Json.
+        static RStressSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from stress setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

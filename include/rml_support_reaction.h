@@ -2,6 +2,7 @@
 #define RML_SUPPORT_REACTION_H
 
 #include <QString>
+#include <QJsonObject>
 
 #include <rbl_r3vector.h>
 
@@ -60,6 +61,12 @@ class RSupportReaction
 
         //! Set total reaction force.
         void setForce(const RR3Vector &force);
+
+        //! Create support reaction object from Json.
+        static RSupportReaction fromJson(const QJsonObject &json);
+
+        //! Create Json from support reaction object.
+        QJsonObject toJson() const;
 
 };
 

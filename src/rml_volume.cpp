@@ -1,4 +1,5 @@
 #include "rml_element.h"
+#include "rml_json.h"
 #include "rml_volume.h"
 
 const QString RVolume::defaultName("Volume");
@@ -55,3 +56,20 @@ RVolume & RVolume::operator = (const RVolume &volume)
     return (*this);
 } /* RVolume::operator = */
 
+
+RVolume RVolume::fromJson(const QJsonObject &json)
+{
+    RVolume volume;
+
+    static_cast<RElementGroup&>(volume) = RElementGroup::fromJson(json);
+
+    return volume;
+} /* RVolume::fromJson */
+
+
+QJsonObject RVolume::toJson() const
+{
+    QJsonObject jObject = this->RElementGroup::toJson();
+
+    return jObject;
+} /* RVolume::toJson */

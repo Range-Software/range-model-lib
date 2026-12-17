@@ -1,6 +1,8 @@
 #ifndef RML_MONITORING_POINT_H
 #define RML_MONITORING_POINT_H
 
+#include <QJsonObject>
+
 #include <rbl_r3vector.h>
 
 #include "rml_file.h"
@@ -70,6 +72,12 @@ class RMonitoringPoint
 
         //! Read monitoring point record from file.
         void readRecordFromFile(RFile &in, unsigned int &iteration, RRVector &valueVector);
+
+        //! Create monitoring point object from Json.
+        static RMonitoringPoint fromJson(const QJsonObject &json);
+
+        //! Create Json from monitoring point object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

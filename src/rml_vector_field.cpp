@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_vector_field.h"
 
 const QString RVectorField::defaultName("Vector field");
@@ -106,4 +107,30 @@ bool RVectorField::removeElementGroupID(uint elementGroupID, bool decrement)
 void RVectorField::clearElementGroupIDs(void)
 {
     this->elementGroupIDs.clear();
+}
+
+RVectorField RVectorField::fromJson(const QJsonObject &json)
+{
+    RVectorField vectorField;
+
+    static_cast<REntityGroup&>(vectorField) = REntityGroup::fromJson(json);
+    if (QString typeId; RJson::read(json,"variableType",typeId))
+    {
+        vectorField.variableType = RVariable::getTypeFromId(typeId);
+    }
+    RJson::read(json,"type3d",vectorField.type3d);
+    RJson::read(json,"elementGroupIDs",vectorField.elementGroupIDs);
+
+    return vectorField;
+}
+
+QJsonObject RVectorField::toJson() const
+{
+    QJsonObject jObject = this->REntityGroup::toJson();
+
+    jObject["variableType"] = RVariable::getId(this->variableType);
+    jObject["type3d"] = this->type3d;
+    jObject["elementGroupIDs"] = RJson::fromVector(this->elementGroupIDs);
+
+    return jObject;
 }

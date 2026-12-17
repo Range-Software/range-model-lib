@@ -3,6 +3,7 @@
 
 #include <vector>
 #include <QString>
+#include <QJsonObject>
 
 #define R_TIME_STEP_DEFAULT_SIZE          0.001
 #define R_TIME_STEP_DEFAULT_NUMBER        1
@@ -184,6 +185,12 @@ class RTimeSolver
         static std::vector<double> findTimesVector(uint nTimeSteps,
                                                    double startTime,
                                                    double timeStepSize);
+
+        //! Create time solver object from Json.
+        static RTimeSolver fromJson(const QJsonObject &json);
+
+        //! Create Json from time solver object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

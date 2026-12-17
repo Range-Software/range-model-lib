@@ -1,6 +1,7 @@
 #include <rbl_error.h>
 
 #include "rml_initial_condition.h"
+#include "rml_json.h"
 
 typedef struct _RInitialConditionDesc
 {
@@ -205,3 +206,27 @@ void operator ++(RInitialConditionType &type, int increment)
 {
     type = (RInitialConditionType)((int)type+increment+1);
 } /* operator ++ */
+
+
+RInitialCondition RInitialCondition::fromJson(const QJsonObject &json)
+{
+    RInitialCondition initialCondition;
+
+    static_cast<RCondition&>(initialCondition) = RCondition::fromJson(json);
+    if (QString typeId; RJson::read(json,"type",typeId))
+    {
+        initialCondition.type = RInitialCondition::getTypeFromId(typeId);
+    }
+
+    return initialCondition;
+} /* RInitialCondition::fromJson */
+
+
+QJsonObject RInitialCondition::toJson() const
+{
+    QJsonObject jObject = this->RCondition::toJson();
+
+    jObject["type"] = RInitialCondition::getId(this->type);
+
+    return jObject;
+} /* RInitialCondition::toJson */

@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_point.h"
 
 const QString RPoint::defaultName("Point");
@@ -48,3 +49,23 @@ RPoint & RPoint::operator = (const RPoint &point)
     return (*this);
 } /* RPoint::operator = */
 
+
+RPoint RPoint::fromJson(const QJsonObject &json)
+{
+    RPoint point;
+
+    static_cast<RElementGroup&>(point) = RElementGroup::fromJson(json);
+    RJson::read(json,"volume",point.volume);
+
+    return point;
+} /* RPoint::fromJson */
+
+
+QJsonObject RPoint::toJson() const
+{
+    QJsonObject jObject = this->RElementGroup::toJson();
+
+    jObject["volume"] = RJson::fromDouble(this->volume);
+
+    return jObject;
+} /* RPoint::toJson */

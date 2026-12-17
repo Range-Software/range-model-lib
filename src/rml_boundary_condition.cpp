@@ -1,6 +1,7 @@
 #include <rbl_error.h>
 
 #include "rml_boundary_condition.h"
+#include "rml_json.h"
 #include "rml_problem.h"
 
 typedef struct _RBoundaryConditionDesc
@@ -505,3 +506,37 @@ void operator ++(RBoundaryConditionType &type, int increment)
 {
     type = (RBoundaryConditionType)((int)type+increment+1);
 } /* operator ++ */
+
+
+RBoundaryCondition RBoundaryCondition::fromJson(const QJsonObject &json)
+{
+    RBoundaryCondition boundaryCondition;
+
+    static_cast<RCondition&>(boundaryCondition) = RCondition::fromJson(json);
+    if (QString typeId; RJson::read(json,"type",typeId))
+    {
+        boundaryCondition.type = RBoundaryCondition::getTypeFromId(typeId);
+    }
+    RJson::read(json,"optional",boundaryCondition.optional);
+    RJson::read(json,"explicit",boundaryCondition.isExplicit);
+    RJson::read(json,"hasLocalDirection",boundaryCondition.hasLocalDirection);
+    RJson::read(json,"explicitLocalDirection",boundaryCondition.explicitLocalDirection);
+    RJson::read(json,"direction",boundaryCondition.direction);
+
+    return boundaryCondition;
+} /* RBoundaryCondition::fromJson */
+
+
+QJsonObject RBoundaryCondition::toJson() const
+{
+    QJsonObject jObject = this->RCondition::toJson();
+
+    jObject["type"] = RBoundaryCondition::getId(this->type);
+    jObject["optional"] = this->optional;
+    jObject["explicit"] = this->isExplicit;
+    jObject["hasLocalDirection"] = this->hasLocalDirection;
+    jObject["explicitLocalDirection"] = this->explicitLocalDirection;
+    jObject["direction"] = RJson::fromVector(this->direction);
+
+    return jObject;
+} /* RBoundaryCondition::toJson */

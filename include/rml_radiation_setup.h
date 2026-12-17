@@ -2,6 +2,7 @@
 #define RML_RADIATION_SETUP_H
 
 #include <QString>
+#include <QJsonObject>
 
 typedef enum RRadiationResolution
 {
@@ -59,6 +60,12 @@ class RRadiationSetup
 
         //! Convert to printable string.
         QString toString() const;
+
+        //! Create radiation setup object from Json.
+        static RRadiationSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from radiation setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

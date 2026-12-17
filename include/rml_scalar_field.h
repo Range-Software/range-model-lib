@@ -1,6 +1,8 @@
 #ifndef RML_SCALAR_FIELD_H
 #define RML_SCALAR_FIELD_H
 
+#include <QJsonObject>
+
 #include "rml_vector_field.h"
 
 class RScalarField : public RVectorField
@@ -36,6 +38,12 @@ class RScalarField : public RVectorField
 
         //! Assignment operator.
         RScalarField & operator = ( const RScalarField &scalarField );
+
+        //! Create scalar field object from Json.
+        static RScalarField fromJson(const QJsonObject &json);
+
+        //! Create Json from scalar field object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

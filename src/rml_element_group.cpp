@@ -2,6 +2,7 @@
 
 #include "rml_element.h"
 #include "rml_element_group.h"
+#include "rml_json.h"
 
 
 RElementGroup::RElementGroup ()
@@ -437,3 +438,71 @@ void RElementGroup::setDefaultEnvironmentConditions(void)
         this->eConditions[type] = REnvironmentCondition(type);
     }
 } /* RElementGroup::setDefaultEnvironmentConditions */
+
+
+RElementGroup RElementGroup::fromJson(const QJsonObject &json)
+{
+    RElementGroup elementGroup;
+
+    static_cast<REntityGroup&>(elementGroup) = REntityGroup::fromJson(json);
+    RJson::read(json,"elementIDs",elementGroup.elementIDs);
+    if (std::vector<RBoundaryCondition> conditions; RJson::readObjects(json,"boundaryConditions",conditions))
+    {
+        // Drop default conditions so that only the stored ones are present.
+        elementGroup.bConditions.clear();
+        for (const RBoundaryCondition &condition : conditions)
+        {
+            elementGroup.bConditions[condition.getType()] = condition;
+        }
+    }
+    if (std::vector<REnvironmentCondition> conditions; RJson::readObjects(json,"environmentConditions",conditions))
+    {
+        // Drop default conditions so that only the stored ones are present.
+        elementGroup.eConditions.clear();
+        for (const REnvironmentCondition &condition : conditions)
+        {
+            elementGroup.eConditions[condition.getType()] = condition;
+        }
+    }
+    if (std::vector<RInitialCondition> conditions; RJson::readObjects(json,"initialConditions",conditions))
+    {
+        // Drop default conditions so that only the stored ones are present.
+        elementGroup.iConditions.clear();
+        for (const RInitialCondition &condition : conditions)
+        {
+            elementGroup.iConditions[condition.getType()] = condition;
+        }
+    }
+    RJson::readObject(json,"material",elementGroup.material);
+
+    return elementGroup;
+} /* RElementGroup::fromJson */
+
+
+QJsonObject RElementGroup::toJson() const
+{
+    QJsonObject jObject = this->REntityGroup::toJson();
+
+    jObject["elementIDs"] = RJson::fromVector(this->elementIDs);
+    QJsonArray bConditionsArray;
+    for (const auto &[type,condition] : this->bConditions)
+    {
+        bConditionsArray.append(condition.toJson());
+    }
+    jObject["boundaryConditions"] = bConditionsArray;
+    QJsonArray eConditionsArray;
+    for (const auto &[type,condition] : this->eConditions)
+    {
+        eConditionsArray.append(condition.toJson());
+    }
+    jObject["environmentConditions"] = eConditionsArray;
+    QJsonArray iConditionsArray;
+    for (const auto &[type,condition] : this->iConditions)
+    {
+        iConditionsArray.append(condition.toJson());
+    }
+    jObject["initialConditions"] = iConditionsArray;
+    jObject["material"] = this->material.toJson();
+
+    return jObject;
+} /* RElementGroup::toJson */

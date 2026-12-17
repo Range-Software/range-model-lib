@@ -1,5 +1,6 @@
 #include <rbl_logger.h>
 
+#include "rml_json.h"
 #include "rml_problem.h"
 
 const double RProblemTaskItem::defaultCvgValue = 1.0e-5;
@@ -220,4 +221,31 @@ RProblemTaskItem RProblemTaskItem::generateDefaultTree(RProblemTypeMask problemT
     root.setNIterations(RProblemTaskItem::getDefaultNIterations(problemTypeMask,transient));
 
     return root;
+}
+
+RProblemTaskItem RProblemTaskItem::fromJson(const QJsonObject &json)
+{
+    RProblemTaskItem problemTaskItem;
+
+    if (QString typeId; RJson::read(json,"problemType",typeId))
+    {
+        problemTaskItem.problemType = RProblem::getTypeFromId(typeId);
+    }
+    RJson::read(json,"nIterations",problemTaskItem.nIterations);
+    RJson::read(json,"cvgValue",problemTaskItem.cvgValue);
+    RJson::readObjects(json,"children",problemTaskItem.children);
+
+    return problemTaskItem;
+}
+
+QJsonObject RProblemTaskItem::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["problemType"] = RProblem::getId(this->problemType);
+    jObject["nIterations"] = qint64(this->nIterations);
+    jObject["cvgValue"] = RJson::fromDouble(this->cvgValue);
+    jObject["children"] = RJson::fromObjects(this->children);
+
+    return jObject;
 }

@@ -2,6 +2,7 @@
 #define RML_PARTICLE_SETUP_H
 
 #include <QString>
+#include <QJsonObject>
 
 //! Maximum saturation value which means that saturation is not limited.
 #define R_PARTICLE_MAXIMUM_SATURATION_UNLIMITED 0.0
@@ -58,6 +59,12 @@ class RParticleSetup
 
         //! Convert to printable string.
         QString toString() const;
+
+        //! Create particle setup object from Json.
+        static RParticleSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from particle setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

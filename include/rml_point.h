@@ -1,6 +1,8 @@
 #ifndef RML_POINT_H
 #define RML_POINT_H
 
+#include <QJsonObject>
+
 #include "rml_element_group.h"
 
 //! Point element group class.
@@ -41,6 +43,12 @@ class RPoint : public RElementGroup
 
         //! Assignment operator.
         RPoint & operator = ( const RPoint &point );
+
+        //! Create point object from Json.
+        static RPoint fromJson(const QJsonObject &json);
+
+        //! Create Json from point object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

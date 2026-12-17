@@ -1,6 +1,7 @@
 #include <rbl_error.h>
 
 #include "rml_condition_component.h"
+#include "rml_json.h"
 #include "rml_variable.h"
 
 RConditionComponent::RConditionComponent (RVariableType type) : keyType(R_VARIABLE_TIME), enabled(true)
@@ -97,3 +98,73 @@ RConditionComponent & RConditionComponent::operator =
     this->_init (&conditionComponent);
     return (*this);
 } /* RConditionComponent::operator = */
+
+
+RConditionComponent RConditionComponent::fromJson(const QJsonObject &json)
+{
+    RConditionComponent conditionComponent;
+
+    if (QString typeId; RJson::read(json,"keyType",typeId))
+    {
+        conditionComponent.keyType = RVariable::getTypeFromId(typeId);
+        conditionComponent.RValueTable::setKeyName(RVariable::getName(conditionComponent.keyType));
+        conditionComponent.RValueTable::setKeyUnits(RVariable::getUnits(conditionComponent.keyType));
+    }
+    if (QString typeId; RJson::read(json,"type",typeId))
+    {
+        conditionComponent.setType(RVariable::getTypeFromId(typeId));
+    }
+    // Name and units follow the type unless they were changed.
+    if (QString name; RJson::read(json,"name",name))
+    {
+        conditionComponent.RValueTable::setValueName(name);
+    }
+    if (QString units; RJson::read(json,"units",units))
+    {
+        conditionComponent.RValueTable::setValueUnits(units);
+    }
+    RJson::read(json,"enabled",conditionComponent.enabled);
+    if (const QJsonValue v = json["table"]; v.isArray())
+    {
+        const QJsonArray jArray = v.toArray();
+
+        // Drop the initial value set with the type.
+        conditionComponent.clear();
+        for (qsizetype i=0; i<jArray.size(); i++)
+        {
+            const QJsonObject jItem = jArray.at(i).toObject();
+            double key = 0.0;
+            double value = 0.0;
+            if (RJson::read(jItem,"key",key) && RJson::read(jItem,"value",value))
+            {
+                conditionComponent.add(key,value);
+            }
+        }
+    }
+
+    return conditionComponent;
+} /* RConditionComponent::fromJson */
+
+
+QJsonObject RConditionComponent::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["keyType"] = RVariable::getId(this->keyType);
+    jObject["type"] = RVariable::getId(this->type);
+    jObject["name"] = this->getValueName();
+    jObject["units"] = this->getValueUnits();
+    jObject["enabled"] = this->enabled;
+    QJsonArray jArray;
+    for (uint i=0;i<this->size();i++)
+    {
+        QJsonObject jItem;
+        jItem["key"] = RJson::fromDouble(this->getKey(i));
+        jItem["value"] = RJson::fromDouble(this->getValue(i));
+
+        jArray.append(jItem);
+    }
+    jObject["table"] = jArray;
+
+    return jObject;
+} /* RConditionComponent::toJson */

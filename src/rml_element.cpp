@@ -12,6 +12,7 @@
 #include "rml_element.h"
 #include "rml_element_shape_function.h"
 #include "rml_interpolated_element.h"
+#include "rml_json.h"
 #include "rml_triangle.h"
 #include "rml_tetrahedron.h"
 #include "rml_triangulate.h"
@@ -3516,3 +3517,27 @@ bool RElement::testPlaneIntersect(const RPlane &plane,
     return false;
 } /* RElement::testPlaneIntersect */
 
+
+RElement RElement::fromJson(const QJsonObject &json)
+{
+    RElement element;
+
+    if (QString typeId; RJson::read(json,"type",typeId))
+    {
+        element.type = RElement::getTypeFromId(typeId);
+    }
+    RJson::read(json,"nodeIDs",element.nodeIDs);
+
+    return element;
+} /* RElement::fromJson */
+
+
+QJsonObject RElement::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["type"] = RElement::getId(this->type);
+    jObject["nodeIDs"] = RJson::fromVector(this->nodeIDs);
+
+    return jObject;
+} /* RElement::toJson */

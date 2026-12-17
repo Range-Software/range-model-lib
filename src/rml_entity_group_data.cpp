@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "rml_entity_group_data.h"
+#include "rml_json.h"
 
 typedef struct _REntityGroupVariableDisplayDesc
 {
@@ -300,3 +301,78 @@ const QString &REntityGroupData::getVariableDisplayName(REntityGroupVariableDisp
     }
 }
 
+REntityGroupData REntityGroupData::fromJson(const QJsonObject &json)
+{
+    REntityGroupData entityGroupData;
+
+    RJson::read(json,"selected",entityGroupData.selected);
+    RJson::read(json,"visible",entityGroupData.visible);
+    if (std::vector<double> color; RJson::read(json,"color",color) && color.size() == 4)
+    {
+        for (uint i=0;i<4;i++)
+        {
+            entityGroupData.rgba[i] = int(color[i]);
+        }
+    }
+    RJson::read(json,"drawWire",entityGroupData.drawWire);
+    RJson::read(json,"drawEdges",entityGroupData.drawEdges);
+    RJson::read(json,"drawNodes",entityGroupData.drawNodes);
+    RJson::read(json,"drawElementNumbers",entityGroupData.drawElementNumbers);
+    RJson::read(json,"drawNodeNumbers",entityGroupData.drawNodeNumbers);
+    RJson::read(json,"drawArrowHeads",entityGroupData.drawArrowHeads);
+    RJson::read(json,"drawEqualArrowLength",entityGroupData.drawEqualArrowLength);
+    RJson::read(json,"drawArrowFrom",entityGroupData.drawArrowFrom);
+    RJson::read(json,"colorByPatch",entityGroupData.colorByPatch);
+    RJson::read(json,"colorByViewFactor",entityGroupData.colorByViewFactor);
+    RJson::read(json,"drawBoundaryConditions",entityGroupData.drawBoundaryConditions);
+    if (const QJsonValue v = json["variables"]; v.isArray())
+    {
+        const QJsonArray jArray = v.toArray();
+
+        entityGroupData.variableData.clear();
+        for (qsizetype i=0; i<jArray.size(); i++)
+        {
+            const QJsonObject jItem = jArray.at(i).toObject();
+            QString typeId;
+            int displayType = R_ENTITY_GROUP_VARIABLE_DISPLAY_NONE;
+            if (RJson::read(jItem,"type",typeId) && RJson::read(jItem,"displayType",displayType))
+            {
+                entityGroupData.variableData[RVariable::getTypeFromId(typeId)] = displayType;
+            }
+        }
+    }
+
+    return entityGroupData;
+}
+
+QJsonObject REntityGroupData::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["selected"] = this->selected;
+    jObject["visible"] = this->visible;
+    jObject["color"] = QJsonArray({this->rgba[0],this->rgba[1],this->rgba[2],this->rgba[3]});
+    jObject["drawWire"] = this->drawWire;
+    jObject["drawEdges"] = this->drawEdges;
+    jObject["drawNodes"] = this->drawNodes;
+    jObject["drawElementNumbers"] = this->drawElementNumbers;
+    jObject["drawNodeNumbers"] = this->drawNodeNumbers;
+    jObject["drawArrowHeads"] = this->drawArrowHeads;
+    jObject["drawEqualArrowLength"] = this->drawEqualArrowLength;
+    jObject["drawArrowFrom"] = this->drawArrowFrom;
+    jObject["colorByPatch"] = this->colorByPatch;
+    jObject["colorByViewFactor"] = this->colorByViewFactor;
+    jObject["drawBoundaryConditions"] = this->drawBoundaryConditions;
+    QJsonArray jArray;
+    for (const auto &[variableType,displayType] : this->variableData)
+    {
+        QJsonObject jItem;
+        jItem["type"] = RVariable::getId(variableType);
+        jItem["displayType"] = int(displayType);
+
+        jArray.append(jItem);
+    }
+    jObject["variables"] = jArray;
+
+    return jObject;
+}

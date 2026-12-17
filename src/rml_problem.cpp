@@ -2,6 +2,7 @@
 
 #include <rbl_error.h>
 
+#include "rml_json.h"
 #include "rml_problem.h"
 
 typedef struct _RProblemDesc
@@ -562,3 +563,45 @@ void RProblem::sortTypesByDependency(std::vector<RProblemType> &problemTypes)
 
     problemTypes = sortedTypes;
 } /* RProblemMask::sortTypesByDependency */
+
+
+RProblem RProblem::fromJson(const QJsonObject &json)
+{
+    RProblem problem;
+
+    RJson::readObject(json,"taskTree",problem.taskTree);
+    RJson::readObject(json,"timeSolver",problem.timeSolver);
+    if (std::vector<RMatrixSolverConf> confs; RJson::readObjects(json,"matrixSolvers",confs))
+    {
+        for (const RMatrixSolverConf &conf : confs)
+        {
+            if (conf.getType() != RMatrixSolverConf::None)
+            {
+                problem.matrixSolverConfs.insert(conf.getType(),conf);
+            }
+        }
+    }
+    RJson::readObject(json,"monitoringPoints",problem.monitoringPointManager);
+    RJson::readObject(json,"setup",problem.problemSetup);
+
+    return problem;
+} /* RProblem::fromJson */
+
+
+QJsonObject RProblem::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["taskTree"] = this->taskTree.toJson();
+    jObject["timeSolver"] = this->timeSolver.toJson();
+    QJsonArray jArray;
+    for (const RMatrixSolverConf &conf : this->matrixSolverConfs)
+    {
+        jArray.append(conf.toJson());
+    }
+    jObject["matrixSolvers"] = jArray;
+    jObject["monitoringPoints"] = this->monitoringPointManager.toJson();
+    jObject["setup"] = this->problemSetup.toJson();
+
+    return jObject;
+} /* RProblem::toJson */

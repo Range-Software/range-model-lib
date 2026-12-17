@@ -1,4 +1,5 @@
 #include "rml_element.h"
+#include "rml_json.h"
 #include "rml_line.h"
 
 const QString RLine::defaultName("Line");
@@ -68,3 +69,23 @@ RLine & RLine::operator = (const RLine &line)
     return (*this);
 } /* RLine::operator = */
 
+
+RLine RLine::fromJson(const QJsonObject &json)
+{
+    RLine line;
+
+    static_cast<RElementGroup&>(line) = RElementGroup::fromJson(json);
+    RJson::read(json,"crossArea",line.crossArea);
+
+    return line;
+} /* RLine::fromJson */
+
+
+QJsonObject RLine::toJson() const
+{
+    QJsonObject jObject = this->RElementGroup::toJson();
+
+    jObject["crossArea"] = RJson::fromDouble(this->crossArea);
+
+    return jObject;
+} /* RLine::toJson */

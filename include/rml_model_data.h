@@ -1,6 +1,8 @@
 #ifndef RML_MODEL_DATA_H
 #define RML_MODEL_DATA_H
 
+#include <QJsonObject>
+
 class RModelData
 {
 
@@ -33,6 +35,12 @@ class RModelData
 
         //! Set whether the model is selected.
         void setSelected(bool selected);
+
+        //! Create model data object from Json.
+        static RModelData fromJson(const QJsonObject &json);
+
+        //! Create Json from model data object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

@@ -1,6 +1,8 @@
 #ifndef RML_ELEMENT_H
 #define RML_ELEMENT_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include <rbl_limit_box.h>
@@ -315,6 +317,12 @@ class RElement
 
         //! Print element to standard output.
         void print ( void ) const;
+
+        //! Create element object from Json.
+        static RElement fromJson(const QJsonObject &json);
+
+        //! Create Json from element object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

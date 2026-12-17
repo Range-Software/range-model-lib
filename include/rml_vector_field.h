@@ -1,6 +1,8 @@
 #ifndef RML_VECTOR_FIELD_H
 #define RML_VECTOR_FIELD_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_variable.h"
@@ -70,6 +72,12 @@ class RVectorField : public REntityGroup
 
         //! Clear element group IDs.
         void clearElementGroupIDs ( void );
+
+        //! Create vector field object from Json.
+        static RVectorField fromJson(const QJsonObject &json);
+
+        //! Create Json from vector field object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

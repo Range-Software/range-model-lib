@@ -1,6 +1,7 @@
 #include <rbl_error.h>
 
 #include "rml_environment_condition.h"
+#include "rml_json.h"
 
 typedef struct _REnvironmentConditionDesc
 {
@@ -161,3 +162,27 @@ void operator ++(REnvironmentConditionType &type, int increment)
 {
     type = (REnvironmentConditionType)((int)type+increment+1);
 } /* operator ++ */
+
+
+REnvironmentCondition REnvironmentCondition::fromJson(const QJsonObject &json)
+{
+    REnvironmentCondition environmentCondition;
+
+    static_cast<RCondition&>(environmentCondition) = RCondition::fromJson(json);
+    if (QString typeId; RJson::read(json,"type",typeId))
+    {
+        environmentCondition.type = REnvironmentCondition::getTypeFromId(typeId);
+    }
+
+    return environmentCondition;
+} /* REnvironmentCondition::fromJson */
+
+
+QJsonObject REnvironmentCondition::toJson() const
+{
+    QJsonObject jObject = this->RCondition::toJson();
+
+    jObject["type"] = REnvironmentCondition::getId(this->type);
+
+    return jObject;
+} /* REnvironmentCondition::toJson */

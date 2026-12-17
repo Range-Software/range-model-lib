@@ -1,5 +1,6 @@
 #include <rbl_error.h>
 
+#include "rml_json.h"
 #include "rml_variable_data.h"
 
 
@@ -97,3 +98,31 @@ void RVariableData::setScale(double scale)
 {
     this->scale = scale;
 } /* RVariableData::setScale */
+
+
+RVariableData RVariableData::fromJson(const QJsonObject &json)
+{
+    RVariableData variableData;
+
+    RJson::read(json,"minDisplayValue",variableData.minDisplayValue);
+    RJson::read(json,"maxDisplayValue",variableData.maxDisplayValue);
+    RJson::read(json,"displayValueRange",variableData.displayValueRange);
+    RJson::read(json,"valueRangeName",variableData.valueRangeName);
+    RJson::read(json,"scale",variableData.scale);
+
+    return variableData;
+} /* RVariableData::fromJson */
+
+
+QJsonObject RVariableData::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["minDisplayValue"] = RJson::fromDouble(this->minDisplayValue);
+    jObject["maxDisplayValue"] = RJson::fromDouble(this->maxDisplayValue);
+    jObject["displayValueRange"] = this->displayValueRange;
+    jObject["valueRangeName"] = this->valueRangeName;
+    jObject["scale"] = RJson::fromDouble(this->scale);
+
+    return jObject;
+} /* RVariableData::toJson */

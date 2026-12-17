@@ -2,6 +2,7 @@
 #define RML_MATRIX_SOLVER_H
 
 #include <QString>
+#include <QJsonObject>
 
 //! Matrix solver type.
 typedef int RMatrixSolverType;
@@ -90,6 +91,12 @@ class RMatrixSolverConf
 
         //! Set output file name.
         void setOutputFileName ( const QString &outputFileName );
+
+        //! Create matrix solver conf object from Json.
+        static RMatrixSolverConf fromJson(const QJsonObject &json);
+
+        //! Create Json from matrix solver conf object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

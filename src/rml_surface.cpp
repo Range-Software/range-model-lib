@@ -1,6 +1,7 @@
 #include <rbl_error.h>
 
 #include "rml_element.h"
+#include "rml_json.h"
 #include "rml_surface.h"
 #include "rml_mesh_generator.h"
 
@@ -253,3 +254,24 @@ RSurface & RSurface::operator = (const RSurface &surface)
     this->_init (&surface);
     return (*this);
 } /* RSurface::operator = */
+
+
+RSurface RSurface::fromJson(const QJsonObject &json)
+{
+    RSurface surface;
+
+    static_cast<RElementGroup&>(surface) = RElementGroup::fromJson(json);
+    RJson::read(json,"thickness",surface.thickness);
+
+    return surface;
+} /* RSurface::fromJson */
+
+
+QJsonObject RSurface::toJson() const
+{
+    QJsonObject jObject = this->RElementGroup::toJson();
+
+    jObject["thickness"] = RJson::fromDouble(this->thickness);
+
+    return jObject;
+} /* RSurface::toJson */

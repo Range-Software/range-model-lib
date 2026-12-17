@@ -1,6 +1,7 @@
 #include <QFileInfo>
 
 #include "rml_file_utils.h"
+#include "rml_json.h"
 #include "rml_radiation_setup.h"
 
 
@@ -102,3 +103,28 @@ QString RRadiationSetup::toString() const
     return "{ Resolution: " + QString::number(this->resolution) + ", View-factor matrix file: " + this->viewFactorMatrixFile + " }";
 }
 
+RRadiationSetup RRadiationSetup::fromJson(const QJsonObject &json)
+{
+    RRadiationSetup radiationSetup;
+
+    if (int value = 0; RJson::read(json,"resolution",value) &&
+                       (value == R_RADIATION_RESOLUTION_LOW ||
+                        value == R_RADIATION_RESOLUTION_MEDIUM ||
+                        value == R_RADIATION_RESOLUTION_HIGH))
+    {
+        radiationSetup.resolution = RRadiationResolution(value);
+    }
+    RJson::read(json,"viewFactorMatrixFile",radiationSetup.viewFactorMatrixFile);
+
+    return radiationSetup;
+}
+
+QJsonObject RRadiationSetup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["resolution"] = int(this->resolution);
+    jObject["viewFactorMatrixFile"] = this->viewFactorMatrixFile;
+
+    return jObject;
+}

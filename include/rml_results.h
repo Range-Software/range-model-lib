@@ -1,6 +1,8 @@
 #ifndef RML_RESULTS_H
 #define RML_RESULTS_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include <rbl_r3vector.h>
@@ -130,6 +132,12 @@ class RResults
         //! Remove elements from results at give positions.
         //! If elementBook[i] == RConstants::eod then element will be removed.
         void removeElements(const std::vector<uint>&elementBook);
+
+        //! Create results object from Json.
+        static RResults fromJson(const QJsonObject &json);
+
+        //! Create Json from results object.
+        QJsonObject toJson() const;
 
 };
 

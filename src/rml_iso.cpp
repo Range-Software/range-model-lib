@@ -1,4 +1,5 @@
 #include "rml_iso.h"
+#include "rml_json.h"
 
 const QString RIso::defaultName("ISO");
 
@@ -104,4 +105,30 @@ bool RIso::removeElementGroupID(uint elementGroupID, bool decrement)
 void RIso::clearElementGroupIDs(void)
 {
     this->elementGroupIDs.clear();
+}
+
+RIso RIso::fromJson(const QJsonObject &json)
+{
+    RIso iso;
+
+    static_cast<REntityGroup&>(iso) = REntityGroup::fromJson(json);
+    if (QString typeId; RJson::read(json,"variableType",typeId))
+    {
+        iso.variableType = RVariable::getTypeFromId(typeId);
+    }
+    RJson::read(json,"variableValue",iso.variableValue);
+    RJson::read(json,"elementGroupIDs",iso.elementGroupIDs);
+
+    return iso;
+}
+
+QJsonObject RIso::toJson() const
+{
+    QJsonObject jObject = this->REntityGroup::toJson();
+
+    jObject["variableType"] = RVariable::getId(this->variableType);
+    jObject["variableValue"] = RJson::fromDouble(this->variableValue);
+    jObject["elementGroupIDs"] = RJson::fromVector(this->elementGroupIDs);
+
+    return jObject;
 }

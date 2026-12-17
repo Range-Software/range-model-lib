@@ -2,6 +2,7 @@
 #define RML_MODAL_SETUP_H
 
 #include <QString>
+#include <QJsonObject>
 
 #define R_MODAL_ITERATIONS_DEFAULT_NUMBER 100
 #define R_MODAL_ITERATIONS_MIN_NUMBER     1
@@ -108,6 +109,12 @@ class RModalSetup
 
         //! Return modal analysis method name.
         static const QString &getMethodName(RModalMethod method);
+
+        //! Create modal setup object from Json.
+        static RModalSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from modal setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

@@ -2,6 +2,7 @@
 #define RML_CONDITION_H
 
 #include <QString>
+#include <QJsonObject>
 #include <vector>
 
 #include "rml_condition_component.h"
@@ -120,6 +121,12 @@ class RCondition
 
         //! Assignment operator.
         RCondition & operator = ( const RCondition &condition );
+
+        //! Create condition object from Json.
+        static RCondition fromJson(const QJsonObject &json);
+
+        //! Create Json from condition object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

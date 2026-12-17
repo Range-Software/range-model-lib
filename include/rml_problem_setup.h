@@ -1,6 +1,8 @@
 #ifndef RML_PROBLEM_SETUP_H
 #define RML_PROBLEM_SETUP_H
 
+#include <QJsonObject>
+
 #include "rml_acoustic_setup.h"
 #include "rml_mesh_setup.h"
 #include "rml_modal_setup.h"
@@ -109,6 +111,12 @@ class RProblemSetup
 
         //! Convert to printable string.
         QString toString() const;
+
+        //! Create problem setup object from Json.
+        static RProblemSetup fromJson(const QJsonObject &json);
+
+        //! Create Json from problem setup object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

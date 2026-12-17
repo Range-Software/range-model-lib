@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_support_reaction.h"
 
 void RSupportReaction::_init(const RSupportReaction *pSupportReaction)
@@ -68,4 +69,29 @@ const RR3Vector &RSupportReaction::getForce() const
 void RSupportReaction::setForce(const RR3Vector &force)
 {
     this->force = force;
+}
+
+RSupportReaction RSupportReaction::fromJson(const QJsonObject &json)
+{
+    RSupportReaction supportReaction;
+
+    if (int value = 0; RJson::read(json,"entityType",value) && R_ENTITY_GROUP_TYPE_IS_VALID(value))
+    {
+        supportReaction.entityType = REntityGroupType(value);
+    }
+    RJson::read(json,"name",supportReaction.name);
+    RJson::read(json,"force",supportReaction.force);
+
+    return supportReaction;
+}
+
+QJsonObject RSupportReaction::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["entityType"] = int(this->entityType);
+    jObject["name"] = this->name;
+    jObject["force"] = RJson::fromVector(this->force);
+
+    return jObject;
 }

@@ -3,6 +3,7 @@
 #include <rbl_error.h>
 #include <rbl_utils.h>
 
+#include "rml_json.h"
 #include "rml_results.h"
 
 
@@ -342,3 +343,31 @@ void RResults::removeElements(const std::vector<uint> &elementBook)
         }
     }
 } /* RResults::removeElements */
+
+
+RResults RResults::fromJson(const QJsonObject &json)
+{
+    RResults results;
+
+    RJson::read(json,"nNodes",results.nnodes);
+    RJson::read(json,"nElements",results.nelements);
+    RJson::readObjects(json,"variables",results.variables);
+    RJson::readObjects(json,"supportReactions",results.supportReactions);
+    RJson::read(json,"appliedLoad",results.appliedLoad);
+
+    return results;
+} /* RResults::fromJson */
+
+
+QJsonObject RResults::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["nNodes"] = qint64(this->nnodes);
+    jObject["nElements"] = qint64(this->nelements);
+    jObject["variables"] = RJson::fromObjects(this->variables);
+    jObject["supportReactions"] = RJson::fromObjects(this->supportReactions);
+    jObject["appliedLoad"] = RJson::fromVector(this->appliedLoad);
+
+    return jObject;
+} /* RResults::toJson */

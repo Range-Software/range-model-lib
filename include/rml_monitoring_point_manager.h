@@ -1,6 +1,8 @@
 #ifndef RML_MONITORING_POINT_MANAGER_H
 #define RML_MONITORING_POINT_MANAGER_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_monitoring_point.h"
@@ -29,6 +31,12 @@ class RMonitoringPointManager : public std::vector<RMonitoringPoint>
 
         //! Set output file name for all monitoring points.
         void setOutputFileName(const QString &fileName);
+
+        //! Create monitoring point manager object from Json.
+        static RMonitoringPointManager fromJson(const QJsonObject &json);
+
+        //! Create Json from monitoring point manager object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

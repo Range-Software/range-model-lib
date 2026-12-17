@@ -1,6 +1,8 @@
 #ifndef RML_CUT_H
 #define RML_CUT_H
 
+#include <QJsonObject>
+
 #include "rml_interpolated_entity.h"
 
 class RCut : public RInterpolatedEntity
@@ -60,6 +62,12 @@ class RCut : public RInterpolatedEntity
 
         //! Clear element group IDs.
         void clearElementGroupIDs ( void );
+
+        //! Create cut object from Json.
+        static RCut fromJson(const QJsonObject &json);
+
+        //! Create Json from cut object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

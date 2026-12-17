@@ -2,6 +2,7 @@
 #define RML_VARIABLE_DATA_H
 
 #include <QString>
+#include <QJsonObject>
 
 class RVariableData
 {
@@ -64,6 +65,12 @@ class RVariableData
 
         //! Set scale.
         void setScale(double scale);
+
+        //! Create variable data object from Json.
+        static RVariableData fromJson(const QJsonObject &json);
+
+        //! Create Json from variable data object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_problem_setup.h"
 
 void RProblemSetup::_init(const RProblemSetup *pProblemSetup)
@@ -145,4 +146,34 @@ QString RProblemSetup::toString() const
             + ", Acoustic setup: " + this->acousticSetup.toString()
             + ", Particle setup: " + this->particleSetup.toString()
             + ", Stress setup: " + this->stressSetup.toString() + " }";
+}
+
+RProblemSetup RProblemSetup::fromJson(const QJsonObject &json)
+{
+    RProblemSetup problemSetup;
+
+    RJson::read(json,"restart",problemSetup.restart);
+    RJson::readObject(json,"radiationSetup",problemSetup.radiationSetup);
+    RJson::readObject(json,"modalSetup",problemSetup.modalSetup);
+    RJson::readObject(json,"meshSetup",problemSetup.meshSetup);
+    RJson::readObject(json,"acousticSetup",problemSetup.acousticSetup);
+    RJson::readObject(json,"particleSetup",problemSetup.particleSetup);
+    RJson::readObject(json,"stressSetup",problemSetup.stressSetup);
+
+    return problemSetup;
+}
+
+QJsonObject RProblemSetup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["restart"] = this->restart;
+    jObject["radiationSetup"] = this->radiationSetup.toJson();
+    jObject["modalSetup"] = this->modalSetup.toJson();
+    jObject["meshSetup"] = this->meshSetup.toJson();
+    jObject["acousticSetup"] = this->acousticSetup.toJson();
+    jObject["particleSetup"] = this->particleSetup.toJson();
+    jObject["stressSetup"] = this->stressSetup.toJson();
+
+    return jObject;
 }

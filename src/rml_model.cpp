@@ -18,6 +18,7 @@
 #include "rml_intersection_search.h"
 #include "rml_file_io.h"
 #include "rml_file_utils.h"
+#include "rml_json.h"
 #include "rml_view_factor_matrix.h"
 #include "rml_polygon.h"
 #include "rml_model_msh.h"
@@ -425,6 +426,90 @@ void RModel::update(const RModel &rModel)
 
     this->updateEntityGroupIdReferences(oldEIDMap);
 } /* RModel::update */
+
+
+namespace
+{
+
+    //! Convert element neighbors to Json array.
+    QJsonArray neighborsToJson(const std::vector<RUVector> &neighbors)
+    {
+        QJsonArray jArray;
+        for (const RUVector &elementNeighbors : neighbors)
+        {
+            jArray.append(RJson::fromVector(elementNeighbors));
+        }
+        return jArray;
+    }
+
+    //! Read element neighbors from Json object.
+    void readNeighbors(const QJsonObject &json, const char *key, std::vector<RUVector> &neighbors)
+    {
+        const QJsonArray jArray = json[QLatin1StringView(key)].toArray();
+
+        neighbors.clear();
+        neighbors.resize(std::size_t(jArray.size()));
+        for (qsizetype i=0; i<jArray.size(); i++)
+        {
+            RJson::toVector(jArray.at(i),neighbors[std::size_t(i)]);
+        }
+    }
+
+} // namespace
+
+
+RModel RModel::fromJson(const QJsonObject &json)
+{
+    RModel model;
+
+    RJson::read(json,"name",model.name);
+    RJson::read(json,"description",model.description);
+    RJson::readObjects(json,"nodes",model.nodes);
+    RJson::readObjects(json,"elements",model.elements);
+    RJson::readObjects(json,"points",model.points);
+    RJson::readObjects(json,"lines",model.lines);
+    RJson::readObjects(json,"surfaces",model.surfaces);
+    RJson::readObjects(json,"volumes",model.volumes);
+    RJson::readObjects(json,"vectorFields",model.vectorFields);
+    RJson::readObjects(json,"scalarFields",model.scalarFields);
+    RJson::readObjects(json,"streamLines",model.streamLines);
+    RJson::readObjects(json,"cuts",model.cuts);
+    RJson::readObjects(json,"isos",model.isos);
+    RJson::readObject(json,"data",model.modelData);
+    RJson::readObject(json,"problem",static_cast<RProblem&>(model));
+    RJson::readObject(json,"results",static_cast<RResults&>(model));
+    readNeighbors(json,"surfaceNeighbors",model.surfaceNeigs);
+    readNeighbors(json,"volumeNeighbors",model.volumeNeigs);
+
+    return model;
+} /* RModel::fromJson */
+
+
+QJsonObject RModel::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["name"] = this->name;
+    jObject["description"] = this->description;
+    jObject["nodes"] = RJson::fromObjects(this->nodes);
+    jObject["elements"] = RJson::fromObjects(this->elements);
+    jObject["points"] = RJson::fromObjects(this->points);
+    jObject["lines"] = RJson::fromObjects(this->lines);
+    jObject["surfaces"] = RJson::fromObjects(this->surfaces);
+    jObject["volumes"] = RJson::fromObjects(this->volumes);
+    jObject["vectorFields"] = RJson::fromObjects(this->vectorFields);
+    jObject["scalarFields"] = RJson::fromObjects(this->scalarFields);
+    jObject["streamLines"] = RJson::fromObjects(this->streamLines);
+    jObject["cuts"] = RJson::fromObjects(this->cuts);
+    jObject["isos"] = RJson::fromObjects(this->isos);
+    jObject["data"] = this->modelData.toJson();
+    jObject["problem"] = this->RProblem::toJson();
+    jObject["results"] = this->RResults::toJson();
+    jObject["surfaceNeighbors"] = neighborsToJson(this->surfaceNeigs);
+    jObject["volumeNeighbors"] = neighborsToJson(this->volumeNeigs);
+
+    return jObject;
+} /* RModel::toJson */
 
 
 void RModel::read(const QString &fileName)

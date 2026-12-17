@@ -1,4 +1,5 @@
 #include "rml_entity_group.h"
+#include "rml_json.h"
 
 void REntityGroup::_init(const REntityGroup *pEntityGroup)
 {
@@ -125,3 +126,25 @@ bool REntityGroup::typeIsInterpolatedElementGroup(REntityGroupType elementGroupT
             return false;
     }
 } /* REntityGroup::typeIsInterpolatedElementGroup */
+
+
+REntityGroup REntityGroup::fromJson(const QJsonObject &json)
+{
+    REntityGroup entityGroup;
+
+    RJson::read(json,"name",entityGroup.name);
+    RJson::readObject(json,"data",entityGroup.data);
+
+    return entityGroup;
+} /* REntityGroup::fromJson */
+
+
+QJsonObject REntityGroup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["name"] = this->name;
+    jObject["data"] = this->data.toJson();
+
+    return jObject;
+} /* REntityGroup::toJson */

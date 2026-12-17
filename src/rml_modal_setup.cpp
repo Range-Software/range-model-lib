@@ -1,5 +1,6 @@
 #include <rbl_error.h>
 
+#include "rml_json.h"
 #include "rml_modal_setup.h"
 
 static QString modalMethodNames [R_MODAL_N_TYPES] =
@@ -122,4 +123,35 @@ const QString &RModalSetup::getMethodName(RModalMethod modalMethod)
 {
     R_ERROR_ASSERT(R_MODAL_METHOD_TYPE_IS_VALID(modalMethod));
     return modalMethodNames[modalMethod];
+}
+
+RModalSetup RModalSetup::fromJson(const QJsonObject &json)
+{
+    RModalSetup modalSetup;
+
+    if (int value = 0; RJson::read(json,"method",value) && R_MODAL_METHOD_TYPE_IS_VALID(value))
+    {
+        modalSetup.method = RModalMethod(value);
+    }
+    RJson::read(json,"nIterations",modalSetup.nIterations);
+    RJson::read(json,"nModesToExtract",modalSetup.nModesToExtract);
+    RJson::read(json,"convergenceValue",modalSetup.convergenceValue);
+    RJson::read(json,"mode",modalSetup.mode);
+    RJson::read(json,"frequency",modalSetup.frequency);
+
+    return modalSetup;
+}
+
+QJsonObject RModalSetup::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["method"] = int(this->method);
+    jObject["nIterations"] = qint64(this->nIterations);
+    jObject["nModesToExtract"] = qint64(this->nModesToExtract);
+    jObject["convergenceValue"] = RJson::fromDouble(this->convergenceValue);
+    jObject["mode"] = qint64(this->mode);
+    jObject["frequency"] = RJson::fromDouble(this->frequency);
+
+    return jObject;
 }

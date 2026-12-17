@@ -1,6 +1,8 @@
 #ifndef RML_ENVIRONMENT_CONDITION_H
 #define RML_ENVIRONMENT_CONDITION_H
 
+#include <QJsonObject>
+
 #include "rml_condition.h"
 #include "rml_problem.h"
 
@@ -88,6 +90,12 @@ class REnvironmentCondition : public RCondition
 
         //! Return default initial condition components information.
         static std::vector<RVariableType> getDefaultComponents ( REnvironmentConditionType type );
+
+        //! Create environment condition object from Json.
+        static REnvironmentCondition fromJson(const QJsonObject &json);
+
+        //! Create Json from environment condition object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_monitoring_point.h"
 #include "rml_monitoring_point_manager.h"
 
@@ -38,4 +39,22 @@ void RMonitoringPointManager::setOutputFileName(const QString &fileName)
     {
         this->at(i).setOutputFileName(fileName);
     }
+}
+
+RMonitoringPointManager RMonitoringPointManager::fromJson(const QJsonObject &json)
+{
+    RMonitoringPointManager monitoringPointManager;
+
+    RJson::readObjects(json,"points",monitoringPointManager);
+
+    return monitoringPointManager;
+}
+
+QJsonObject RMonitoringPointManager::toJson() const
+{
+    QJsonObject jObject;
+
+    jObject["points"] = RJson::fromObjects<RMonitoringPoint>(*this);
+
+    return jObject;
 }

@@ -1,6 +1,8 @@
 #ifndef RML_LINE_H
 #define RML_LINE_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_element.h"
@@ -47,6 +49,12 @@ class RLine : public RElementGroup
 
         //! Assignment operator.
         RLine & operator = ( const RLine &line );
+
+        //! Create line object from Json.
+        static RLine fromJson(const QJsonObject &json);
+
+        //! Create Json from line object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

@@ -1,6 +1,8 @@
 #ifndef RML_INITIAL_CONDITION_H
 #define RML_INITIAL_CONDITION_H
 
+#include <QJsonObject>
+
 #include "rml_condition.h"
 #include "rml_problem.h"
 
@@ -95,6 +97,12 @@ class RInitialCondition : public RCondition
 
         //! Return default initial condition components information.
         static std::vector<RVariableType> getDefaultComponents ( RInitialConditionType type );
+
+        //! Create initial condition object from Json.
+        static RInitialCondition fromJson(const QJsonObject &json);
+
+        //! Create Json from initial condition object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

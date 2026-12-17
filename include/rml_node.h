@@ -1,6 +1,8 @@
 #ifndef RML_NODE_H
 #define RML_NODE_H
 
+#include <QJsonObject>
+
 #include <rbl_r3vector.h>
 
 //! Node class
@@ -128,6 +130,12 @@ class RNode
 
         //! Print node to standard output.
         void print ( void ) const;
+
+        //! Create node object from Json.
+        static RNode fromJson(const QJsonObject &json);
+
+        //! Create Json from node object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

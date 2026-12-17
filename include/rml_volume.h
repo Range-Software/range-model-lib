@@ -1,6 +1,8 @@
 #ifndef RML_VOLUME_H
 #define RML_VOLUME_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_element.h"
@@ -36,6 +38,12 @@ class RVolume : public RElementGroup
 
         //! Assignment operator.
         RVolume & operator = ( const RVolume &volume );
+
+        //! Create volume object from Json.
+        static RVolume fromJson(const QJsonObject &json);
+
+        //! Create Json from volume object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

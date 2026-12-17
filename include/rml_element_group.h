@@ -1,6 +1,8 @@
 #ifndef RML_ELEMENT_GROUP_H
 #define RML_ELEMENT_GROUP_H
 
+#include <QJsonObject>
+
 #include <vector>
 #include <map>
 
@@ -223,6 +225,12 @@ class RElementGroup : public REntityGroup
 
         //! Return environment condition types every new element group carries.
         static std::vector<REnvironmentConditionType> getDefaultEnvironmentConditionTypes();
+
+        //! Create element group object from Json.
+        static RElementGroup fromJson(const QJsonObject &json);
+
+        //! Create Json from element group object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

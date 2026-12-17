@@ -1,6 +1,8 @@
 #ifndef RML_ENTITY_GROUP_DATA_H
 #define RML_ENTITY_GROUP_DATA_H
 
+#include <QJsonObject>
+
 #include <map>
 #include <vector>
 
@@ -183,6 +185,12 @@ class REntityGroupData
 
         //! Return variable display name.
         static const QString & getVariableDisplayName ( REntityGroupVariableDisplayTypeMask type );
+
+        //! Create entity group data object from Json.
+        static REntityGroupData fromJson(const QJsonObject &json);
+
+        //! Create Json from entity group data object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

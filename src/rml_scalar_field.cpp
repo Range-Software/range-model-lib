@@ -1,3 +1,4 @@
+#include "rml_json.h"
 #include "rml_scalar_field.h"
 
 const QString RScalarField::defaultName("Scalar field");
@@ -50,4 +51,25 @@ void RScalarField::setMaxPointSize(double maxPointSize)
 double RScalarField::getDefaultMaxPointSize(void)
 {
     return 10.0;
+}
+
+RScalarField RScalarField::fromJson(const QJsonObject &json)
+{
+    RScalarField scalarField;
+
+    static_cast<RVectorField&>(scalarField) = RVectorField::fromJson(json);
+    RJson::read(json,"minPointSize",scalarField.minPointSize);
+    RJson::read(json,"maxPointSize",scalarField.maxPointSize);
+
+    return scalarField;
+}
+
+QJsonObject RScalarField::toJson() const
+{
+    QJsonObject jObject = this->RVectorField::toJson();
+
+    jObject["minPointSize"] = RJson::fromDouble(this->minPointSize);
+    jObject["maxPointSize"] = RJson::fromDouble(this->maxPointSize);
+
+    return jObject;
 }

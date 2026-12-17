@@ -1,6 +1,8 @@
 #ifndef RML_ISO_H
 #define RML_ISO_H
 
+#include <QJsonObject>
+
 #include <vector>
 
 #include "rml_variable.h"
@@ -68,6 +70,12 @@ class RIso : public RInterpolatedEntity
 
         //! Clear element group IDs.
         void clearElementGroupIDs ( void );
+
+        //! Create iso object from Json.
+        static RIso fromJson(const QJsonObject &json);
+
+        //! Create Json from iso object.
+        QJsonObject toJson() const;
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;

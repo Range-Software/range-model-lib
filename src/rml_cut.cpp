@@ -1,4 +1,5 @@
 #include "rml_cut.h"
+#include "rml_json.h"
 
 const QString RCut::defaultName("Cut");
 
@@ -98,4 +99,40 @@ bool RCut::removeElementGroupID(uint elementGroupID, bool decrement)
 void RCut::clearElementGroupIDs(void)
 {
     this->elementGroupIDs.clear();
+}
+
+RCut RCut::fromJson(const QJsonObject &json)
+{
+    RCut cut;
+
+    static_cast<REntityGroup&>(cut) = REntityGroup::fromJson(json);
+    if (const QJsonValue v = json["plane"]; v.isObject())
+    {
+        const QJsonObject jPlane = v.toObject();
+
+        if (RR3Vector position; RJson::read(jPlane,"position",position))
+        {
+            cut.plane.setPosition(position);
+        }
+        if (RR3Vector normal; RJson::read(jPlane,"normal",normal))
+        {
+            cut.plane.setNormal(normal);
+        }
+    }
+    RJson::read(json,"elementGroupIDs",cut.elementGroupIDs);
+
+    return cut;
+}
+
+QJsonObject RCut::toJson() const
+{
+    QJsonObject jObject = this->REntityGroup::toJson();
+
+    QJsonObject jPlane;
+    jPlane["position"] = RJson::fromVector(this->plane.getPosition());
+    jPlane["normal"] = RJson::fromVector(this->plane.getNormal());
+    jObject["plane"] = jPlane;
+    jObject["elementGroupIDs"] = RJson::fromVector(this->elementGroupIDs);
+
+    return jObject;
 }
