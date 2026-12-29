@@ -28,6 +28,7 @@ set(range_model_lib_tests
     tst_model_file_version
     tst_model_json
     tst_smoothed_variable
+    tst_stream_line
     tst_mesh_size_function
     tst_mesh_keep_results
     tst_mesh_points_lines

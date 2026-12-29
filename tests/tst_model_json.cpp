@@ -73,6 +73,7 @@ namespace
         RStreamLine streamLine;
         streamLine.setVariableType(R_VARIABLE_VELOCITY);
         streamLine.setPosition(RR3Vector(0.1,0.2,0.3));
+        streamLine.setLineWidth(5);
         model.addStreamLine(streamLine);
         RCut cut;
         cut.setPlane(RPlane(RR3Vector(0.1,0.2,0.3),RR3Vector(0.0,1.0,0.0)));

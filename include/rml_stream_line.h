@@ -14,12 +14,19 @@ class RStreamLine : public RInterpolatedEntity
         //! Default entity name.
         const static QString defaultName;
 
+        //! Smallest line width in pixels.
+        static const uint minLineWidth = 1;
+        //! Largest line width in pixels.
+        static const uint maxLineWidth = 16;
+
     protected:
 
         //! Variable type.
         RVariableType variableType;
         //! Start position.
         RR3Vector position;
+        //! Width of the drawn line in pixels.
+        uint lineWidth;
 
     private:
 
@@ -51,6 +58,13 @@ class RStreamLine : public RInterpolatedEntity
 
         //! Set position vector.
         void setPosition ( const RR3Vector &position );
+
+        //! Return width of the drawn line in pixels.
+        uint getLineWidth ( void ) const;
+
+        //! Set width of the drawn line in pixels.
+        //! Value is limited to range from minLineWidth to maxLineWidth.
+        void setLineWidth ( uint lineWidth );
 
         //! Create stream line object from Json.
         static RStreamLine fromJson(const QJsonObject &json);

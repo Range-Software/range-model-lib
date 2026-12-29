@@ -22,6 +22,7 @@
 #include "rml_view_factor_matrix.h"
 #include "rml_polygon.h"
 #include "rml_model_msh.h"
+#include "rml_stream_line_tracer.h"
 
 const RVersion RModel::version = RVersion(FILE_MAJOR_VERSION,FILE_MINOR_VERSION,FILE_RELEASE_VERSION);
 
@@ -5629,88 +5630,9 @@ void RModel::createStreamLine(RStreamLine &rStreamLine) const
         return;
     }
 
-    RR3Vector vectorStart(startNode.toVector());
-    RR3Vector vectorStartNext;
-
-    // Find variable vector
-    RR3Vector oldVariableVector(0.0,0.0,0.0);
-    bool firstTime = true;
-
-    while (elementID != RConstants::eod)
+    if (RStreamLineTracer(*this,rVariable).trace(elementID,rStreamLine) == RStreamLineTracer::LimitReached)
     {
-        const RElement &rElement = this->getElement(elementID);
-
-        // Find variable vector
-        RR3Vector variableVector(0.0,0.0,0.0);
-        if (rVariable.getApplyType() == R_VARIABLE_APPLY_ELEMENT)
-        {
-            if (rVariable.getNVectors() > 0)
-            {
-                variableVector[0] = rVariable.getValue(0,elementID);
-            }
-            if (rVariable.getNVectors() > 1)
-            {
-                variableVector[1] = rVariable.getValue(1,elementID);
-            }
-            if (rVariable.getNVectors() > 2)
-            {
-                variableVector[2] = rVariable.getValue(2,elementID);
-            }
-        }
-        else if (rVariable.getApplyType() == R_VARIABLE_APPLY_NODE)
-        {
-            std::vector<double> nodeValues;
-            nodeValues.resize(rElement.size(),0);
-
-            for (uint i=0;i<rVariable.getNVectors() &&i<3;i++)
-            {
-                for (uint j=0;j<rElement.size();j++)
-                {
-                    nodeValues[j] = rVariable.getValue(i,rElement.getNodeId(j));
-                }
-                variableVector[i] = rElement.interpolate(this->getNodes(),RNode(vectorStart),nodeValues);
-            }
-        }
-        variableVector.normalize();
-
-        // Find intersected element side/face
-        uint intersectedSide = rElement.findIntersectedSide(this->getNodes(),
-                                                            vectorStart,
-                                                            variableVector,
-                                                            vectorStartNext);
-
-        if (intersectedSide == RConstants::eod)
-        {
-            if (!firstTime)
-            {
-                // It could be that the vector is pointing back into the current element.
-                // Therefore this vector is replaced with the previous one to push it forward.
-                variableVector = oldVariableVector;
-                intersectedSide = rElement.findIntersectedSide(this->getNodes(),
-                                                               vectorStart,
-                                                               variableVector,
-                                                               vectorStartNext);
-            }
-            if (intersectedSide == RConstants::eod)
-            {
-                break;
-            }
-        }
-
-        RInterpolatedElement iElement;
-        iElement.push_back(RInterpolatedNode(elementID,vectorStart));
-        iElement.push_back(RInterpolatedNode(elementID,vectorStartNext));
-        if (iElement.size() > 0)
-        {
-            rStreamLine.push_back(iElement);
-        }
-
-        elementID = this->getNeighbor(elementID,intersectedSide);
-
-        vectorStart = vectorStartNext;
-        oldVariableVector = variableVector;
-
-        firstTime = false;
+        RLogger::warning("Stream line \'%s\' does not leave the model and was ended\n",rStreamLine.getName().toUtf8().constData());
     }
 } /* RModel::createStreamLine */
 

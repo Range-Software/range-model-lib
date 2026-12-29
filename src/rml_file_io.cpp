@@ -3585,6 +3585,12 @@ void RFileIO::readAscii(RFile &inFile, RStreamLine &streamLine)
     RFileIO::readAscii(inFile,static_cast<REntityGroup&>(streamLine));
     RFileIO::readAscii(inFile,streamLine.variableType);
     RFileIO::readAscii(inFile,streamLine.position);
+    if (inFile.getVersion() > RVersion(1,5,0))
+    {
+        unsigned int lineWidth = RStreamLine::minLineWidth;
+        RFileIO::readAscii(inFile,lineWidth);
+        streamLine.setLineWidth(lineWidth);
+    }
 }
 
 
@@ -3593,6 +3599,12 @@ void RFileIO::readBinary(RFile &inFile, RStreamLine &streamLine)
     RFileIO::readBinary(inFile,static_cast<REntityGroup&>(streamLine));
     RFileIO::readBinary(inFile,streamLine.variableType);
     RFileIO::readBinary(inFile,streamLine.position);
+    if (inFile.getVersion() > RVersion(1,5,0))
+    {
+        unsigned int lineWidth = RStreamLine::minLineWidth;
+        RFileIO::readBinary(inFile,lineWidth);
+        streamLine.setLineWidth(lineWidth);
+    }
 }
 
 
@@ -3609,6 +3621,11 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RStreamLine &streamLine, bool
         RFileIO::writeAscii(outFile,' ',false);
     }
     RFileIO::writeAscii(outFile,streamLine.position,addNewLine);
+    if (!addNewLine)
+    {
+        RFileIO::writeAscii(outFile,' ',false);
+    }
+    RFileIO::writeAscii(outFile,(unsigned int)streamLine.lineWidth,addNewLine);
 }
 
 
@@ -3617,6 +3634,7 @@ void RFileIO::writeBinary(RSaveFile &outFile, const RStreamLine &streamLine)
     RFileIO::writeBinary(outFile,static_cast<const REntityGroup&>(streamLine));
     RFileIO::writeBinary(outFile,streamLine.variableType);
     RFileIO::writeBinary(outFile,streamLine.position);
+    RFileIO::writeBinary(outFile,(unsigned int)streamLine.lineWidth);
 }
 
 

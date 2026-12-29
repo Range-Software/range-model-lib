@@ -1,7 +1,14 @@
 ## Version 2.1.0
 
+### Compatibility
+
+- File format version is raised to **1.5.1**. Stream lines are saved with their line width;
+  files of older versions are read as before
+
 ### Improvements
 
+- **RStreamLine** new `getLineWidth()` and `setLineWidth()`: width of the drawn line in
+  pixels, from 1 (default) to 16
 - **RModel** new `fromJson()` and `toJson()`: convert a model to a Json object and back.
   The object holds everything saved in the binary model file, and also the point sizes of
   scalar fields:
@@ -12,7 +19,15 @@
   - numbers which are not finite are stored as strings `"nan"`, `"inf"` and `"-inf"`
   - `fromJson()` does not check the mesh or repair element neighbors as `RModel::read()`
     does
-- Added unit test `tst_model_json`
+- **RStreamLineTracer** new class traces stream lines. Path is integrated
+  by the Dormand-Prince 5(4) method with adaptive step, and each step ends at element
+  faces. `RModel::createStreamLine()` uses it instead of one straight step per element
+- `RModel::createStreamLine()` ends lines which are longer than 100 diagonals of the model
+  or have more than 100000 segments, and lines which return to their start
+- Element variables are averaged to element corners by a least squares fit of elements of
+  the same material around each node. Where vectors of two materials point against each
+  other the line continues along their interface
+- Added unit tests `tst_model_json` and `tst_stream_line`
 
 ---
 

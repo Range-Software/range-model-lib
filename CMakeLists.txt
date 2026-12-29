@@ -68,6 +68,7 @@ qt_add_library(range-model-lib
         src/rml_step_geometry.cpp
         src/rml_step_tessellator.cpp
         src/rml_stream_line.cpp
+        src/rml_stream_line_tracer.cpp
         src/rml_stress_setup.cpp
         src/rml_support_reaction.cpp
         src/rml_surface.cpp
@@ -151,6 +152,7 @@ qt_add_library(range-model-lib
         include/rml_step_geometry.h
         include/rml_step_tessellator.h
         include/rml_stream_line.h
+        include/rml_stream_line_tracer.h
         include/rml_stress_setup.h
         include/rml_support_reaction.h
         include/rml_surface.h
@@ -174,7 +176,7 @@ target_compile_definitions(range-model-lib
     PRIVATE
         FILE_MAJOR_VERSION=1
         FILE_MINOR_VERSION=5
-        FILE_RELEASE_VERSION=0
+        FILE_RELEASE_VERSION=1
 )
 
 # Include directories
