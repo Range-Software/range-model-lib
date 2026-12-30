@@ -4,6 +4,8 @@
 
 #include <cstring>
 
+#include <QLocale>
+
 #include "rml_file_io.h"
 
 namespace
@@ -21,7 +23,21 @@ bool normalizedBool(const bool &bValue)
     return byte != 0;
 }
 
+//! Return the shortest text from which the same number is read back.
+QString exactNumber(double dValue)
+{
+    return QString::number(dValue,'g',QLocale::FloatingPointShortest);
 }
+
+}
+
+
+QString RFileIO::toQuotedString(const QString &sValue)
+{
+    QString text(sValue);
+    text.replace(QLatin1Char('"'),QLatin1String("''"));
+    return QLatin1Char('"') + text + QLatin1Char('"');
+} /* RFileIO::toQuotedString */
 
 
 void RFileIO::writeNewLineAscii(RSaveFile &outFile)
@@ -340,11 +356,11 @@ void RFileIO::writeAscii(RSaveFile &outFile, const double &dValue, bool addNewLi
 {
     if (!addNewLine)
     {
-        outFile.getTextStream() << dValue;
+        outFile.getTextStream() << exactNumber(dValue);
     }
     else
     {
-        outFile.getTextStream() << dValue << RConstants::endl;
+        outFile.getTextStream() << exactNumber(dValue) << RConstants::endl;
     }
     if (outFile.getTextStream().status() != QTextStream::Ok)
     {
@@ -357,11 +373,11 @@ void RFileIO::writeAscii(RFile &outFile, const double &dValue, bool addNewLine)
 {
     if (!addNewLine)
     {
-        outFile.getTextStream() << dValue;
+        outFile.getTextStream() << exactNumber(dValue);
     }
     else
     {
-        outFile.getTextStream() << dValue << RConstants::endl;
+        outFile.getTextStream() << exactNumber(dValue) << RConstants::endl;
     }
     if (outFile.getTextStream().status() != QTextStream::Ok)
     {
@@ -1312,12 +1328,12 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RValueVector &valueVector, bo
 {
     unsigned int n = valueVector.size();
 
-    RFileIO::writeAscii(outFile,"\"" + valueVector.getName() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(valueVector.getName()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile, "\"" + valueVector.getUnits() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile, RFileIO::toQuotedString(valueVector.getUnits()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -1476,22 +1492,22 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RValueTable &valueTable, bool
 {
     unsigned int n = valueTable.size();
 
-    RFileIO::writeAscii(outFile,"\"" + valueTable.getKeyName() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(valueTable.getKeyName()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,"\"" + valueTable.getKeyUnits() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(valueTable.getKeyUnits()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,"\"" + valueTable.getValueName() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(valueTable.getValueName()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,"\"" + valueTable.getValueUnits() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(valueTable.getValueUnits()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -1960,7 +1976,7 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RVariableData &variableData, 
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,variableData.valueRangeName,addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(variableData.valueRangeName),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -2030,12 +2046,12 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RVariable &variable, bool add
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,variable.name,addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(variable.name),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,variable.units,addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(variable.units),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -2264,7 +2280,7 @@ void RFileIO::readBinary(RFile &inFile, RCondition &condition)
 
 void RFileIO::writeAscii(RSaveFile &outFile, const RCondition &condition, bool addNewLine)
 {
-    RFileIO::writeAscii(outFile,"\"" + condition.name + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(condition.name),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -2680,7 +2696,7 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RMaterial &material, bool add
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,"\"" + material.name + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(material.name),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -3148,7 +3164,7 @@ void RFileIO::readBinary(RFile &inFile, REntityGroup &entityGroup)
 
 void RFileIO::writeAscii(RSaveFile &outFile, const REntityGroup &entityGroup, bool addNewLine)
 {
-    RFileIO::writeAscii(outFile,"\"" + entityGroup.name + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(entityGroup.name),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -3684,6 +3700,10 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RCut &cut, bool addNewLine)
         RFileIO::writeAscii(outFile,' ',false);
     }
     RFileIO::writeAscii(outFile,(unsigned int)cut.elementGroupIDs.size(),addNewLine);
+    if (!addNewLine)
+    {
+        RFileIO::writeAscii(outFile,' ',false);
+    }
     for (unsigned int i=0;i<cut.elementGroupIDs.size();i++)
     {
         RFileIO::writeAscii(outFile,cut.elementGroupIDs[i],addNewLine);
@@ -3760,6 +3780,10 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RIso &iso, bool addNewLine)
         RFileIO::writeAscii(outFile,' ',false);
     }
     RFileIO::writeAscii(outFile,(unsigned int)iso.elementGroupIDs.size(),addNewLine);
+    if (!addNewLine)
+    {
+        RFileIO::writeAscii(outFile,' ',false);
+    }
     for (unsigned int i=0;i<iso.elementGroupIDs.size();i++)
     {
         RFileIO::writeAscii(outFile,iso.elementGroupIDs[i],addNewLine);
@@ -4498,7 +4522,7 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RSupportReaction &supportReac
         RFileIO::writeAscii(outFile,' ',false);
     }
     // Quoted, the name may contain spaces.
-    RFileIO::writeAscii(outFile,"\"" + supportReaction.getName() + "\"",addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(supportReaction.getName()),addNewLine);
     if (!addNewLine)
     {
         RFileIO::writeAscii(outFile,' ',false);
@@ -4856,7 +4880,7 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RRadiationSetup &radiationSet
     {
         RFileIO::writeAscii(outFile,' ',false);
     }
-    RFileIO::writeAscii(outFile,radiationSetup.viewFactorMatrixFile,addNewLine);
+    RFileIO::writeAscii(outFile,RFileIO::toQuotedString(radiationSetup.viewFactorMatrixFile),addNewLine);
 }
 
 void RFileIO::writeBinary(RSaveFile &outFile, const RRadiationSetup &radiationSetup)

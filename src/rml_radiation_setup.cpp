@@ -65,7 +65,7 @@ QString RRadiationSetup::findRecentViewFactorMatrixFile(const QString &viewFacto
 
     for (uint i=0;i<=timeStep;i++)
     {
-        QString fileNameWithTimeStamp = RFileUtils::getFileNameWithTimeStep(viewFactorMatrixFile,timeStep-i);
+        QString fileNameWithTimeStamp = RFileUtils::findFileNameWithTimeStep(viewFactorMatrixFile,timeStep-i);
 
         if (QFileInfo::exists(fileNameWithTimeStamp))
         {

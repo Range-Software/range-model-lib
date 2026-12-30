@@ -75,6 +75,10 @@ RLine RLine::fromJson(const QJsonObject &json)
     RLine line;
 
     static_cast<RElementGroup&>(line) = RElementGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        line.setName(RLine::defaultName);
+    }
     RJson::read(json,"crossArea",line.crossArea);
 
     return line;

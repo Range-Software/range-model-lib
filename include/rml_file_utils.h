@@ -3,6 +3,7 @@
 
 #include <QVector>
 #include <QString>
+#include <QStringList>
 
 #include <rbl_version.h>
 
@@ -31,14 +32,24 @@ namespace RFileUtils
     //! Build path.
     QString buildPath ( const QString &dirName, const QString &fileName );
 
-    //! Create file name containing time step.
+    //! Create file name containing time step, e.g. model-00000012.rbm.
+    //! Time step which the file name already contains is replaced.
     QString getFileNameWithTimeStep ( const QString &fileName,
-                                             unsigned int   timeStepNumber,
-                                             unsigned int   numberWidth = 5 );
+                                      unsigned int   timeStepNumber );
 
-    //! Create file name containing time step.
-    QString getFileNameWithOutTimeStep ( const QString &fileName,
-                                                unsigned int   numberWidth = 5 );
+    //! Create file name without time step.
+    //! Time step is a number with 8 digits starting with two zeroes, so that dates (model-20260101.rbm)
+    //! are not mistaken for it, or with 5 digits, as written by older versions.
+    QString getFileNameWithOutTimeStep ( const QString &fileName );
+
+    //! Find all existing files of given time step, including the ones with 5 digits written by older versions.
+    //! File with the current naming is the first one.
+    QStringList findFilesWithTimeStep ( const QString &fileName,
+                                        unsigned int   timeStepNumber );
+
+    //! Find existing file of given time step. If there is none, file name with the current naming is returned.
+    QString findFileNameWithTimeStep ( const QString &fileName,
+                                       unsigned int   timeStepNumber );
 
     //! Create file name containing suffix (basename-suffix.extension).
     QString getFileNameWithSuffix ( const QString &fileName,

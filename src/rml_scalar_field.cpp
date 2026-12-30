@@ -58,6 +58,10 @@ RScalarField RScalarField::fromJson(const QJsonObject &json)
     RScalarField scalarField;
 
     static_cast<RVectorField&>(scalarField) = RVectorField::fromJson(json);
+    if (!json["name"].isString())
+    {
+        scalarField.setName(RScalarField::defaultName);
+    }
     RJson::read(json,"minPointSize",scalarField.minPointSize);
     RJson::read(json,"maxPointSize",scalarField.maxPointSize);
 

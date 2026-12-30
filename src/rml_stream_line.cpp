@@ -75,6 +75,10 @@ RStreamLine RStreamLine::fromJson(const QJsonObject &json)
     RStreamLine streamLine;
 
     static_cast<REntityGroup&>(streamLine) = REntityGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        streamLine.setName(RStreamLine::defaultName);
+    }
     if (QString typeId; RJson::read(json,"variableType",typeId))
     {
         streamLine.variableType = RVariable::getTypeFromId(typeId);

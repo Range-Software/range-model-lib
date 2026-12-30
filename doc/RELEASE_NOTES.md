@@ -19,6 +19,18 @@
   - numbers which are not finite are stored as strings `"nan"`, `"inf"` and `"-inf"`
   - `fromJson()` does not check the mesh or repair element neighbors as `RModel::read()`
     does
+- `RModel::read()` and `RModel::write()` support Json files with extension `json`, returned
+  by new `RModel::getJsonFileExtension()`:
+  - time steps, modes and frequencies are written to separate files, as with binary files.
+    The model file is not a link, it is a whole model with the last written record
+  - a model without records is a single file
+  - files are written without indentation and line breaks, unless it is changed with new
+    `RModel::setJsonCompact()`. Reading a file sets it to the layout of that file
+  - files with invalid references to nodes or elements are refused
+  - element neighbors are calculated if they are missing
+- `RModel::removeRecords()` new method removes files with records. The one to which the model
+  file points becomes the model file. `RModel::readLinkTarget()` returns the target of a
+  link file
 - **RStreamLineTracer** new class traces stream lines. Path is integrated
   by the Dormand-Prince 5(4) method with adaptive step, and each step ends at element
   faces. `RModel::createStreamLine()` uses it instead of one straight step per element
@@ -27,7 +39,23 @@
 - Element variables are averaged to element corners by a least squares fit of elements of
   the same material around each node. Where vectors of two materials point against each
   other the line continues along their interface
-- Added unit tests `tst_model_json` and `tst_stream_line`
+- Entities read from Json without a name get the default name of their class
+- Time step number in file names has 8 digits instead of 5 (`model-00000012.rbm`):
+  - `RFileUtils::getFileNameWithTimeStep()` and `getFileNameWithOutTimeStep()` no longer
+    have the `numberWidth` parameter. Names with 5 digits are still recognized
+  - new `RFileUtils::findFileNameWithTimeStep()` and `findFilesWithTimeStep()` find existing
+    files with both 8 and 5 digits
+- **RIso** initializes its variable type and value, which were undefined until set
+- Numbers in ASCII files are written with as many digits as are needed to read back the same
+  number, instead of 6 significant digits
+- `RFileIO::toQuotedString()` new method prepares text for ASCII files
+- Added unit tests `tst_model_ascii`, `tst_model_json` and `tst_stream_line`
+
+### Bug fixes
+
+- ASCII model files (`.ram`) could not be read back if they had cuts, isosurfaces, a double
+  quote in a name, or white space in the name or units of a variable, in the name of a value
+  range or in the path to the view factor matrix file
 
 ---
 

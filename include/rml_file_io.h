@@ -62,6 +62,11 @@ class RFileIO
         static void writeNewLineAscii(RSaveFile &outFile);
         static void writeNewLineAscii(RFile &outFile);
 
+        //! Return text enclosed in double quotes, as strings which may contain
+        //! white space have to be written to ASCII files. Double quotes in the
+        //! text would end it, they are replaced with two apostrophes.
+        static QString toQuotedString(const QString &sValue);
+
         // bool
 
         //! Read boolean value.

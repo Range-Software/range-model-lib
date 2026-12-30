@@ -14,6 +14,8 @@ void RIso::_init(const RIso *pIso)
 }
 
 RIso::RIso()
+    : variableType(R_VARIABLE_NONE)
+    , variableValue(0.0)
 {
     this->name = RIso::defaultName;
     this->_init();
@@ -112,6 +114,10 @@ RIso RIso::fromJson(const QJsonObject &json)
     RIso iso;
 
     static_cast<REntityGroup&>(iso) = REntityGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        iso.setName(RIso::defaultName);
+    }
     if (QString typeId; RJson::read(json,"variableType",typeId))
     {
         iso.variableType = RVariable::getTypeFromId(typeId);

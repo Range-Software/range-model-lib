@@ -1,6 +1,11 @@
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <numeric>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QSaveFile>
 #include <QScopeGuard>
 #include <omp.h>
 #include <stack>
@@ -46,6 +51,7 @@ void RModel::_init (const RModel *pModel)
         this->surfaceNeigs = pModel->surfaceNeigs;
         this->volumeNeigs = pModel->volumeNeigs;
         this->modelData = pModel->modelData;
+        this->jsonCompact = pModel->jsonCompact;
     }
 } /* RModel::_init */
 
@@ -432,6 +438,10 @@ void RModel::update(const RModel &rModel)
 namespace
 {
 
+    //! Key of the Json link file which holds name of the target file.
+    //! Link files are not written any more, but the ones which exist can be read.
+    const QLatin1StringView jsonLinkKey("link");
+
     //! Convert element neighbors to Json array.
     QJsonArray neighborsToJson(const std::vector<RUVector> &neighbors)
     {
@@ -453,6 +463,75 @@ namespace
         for (qsizetype i=0; i<jArray.size(); i++)
         {
             RJson::toVector(jArray.at(i),neighbors[std::size_t(i)]);
+        }
+    }
+
+    //! Return true if there is one list of valid neighbors for each element.
+    bool neighborsValid(const std::vector<RUVector> &neighbors, uint nElements)
+    {
+        return neighbors.size() == nElements &&
+               std::all_of(neighbors.begin(),neighbors.end(),[nElements](const RUVector &elementNeighbors)
+               {
+                   return std::all_of(elementNeighbors.begin(),elementNeighbors.end(),[nElements](uint id) { return id < nElements; });
+               });
+    }
+
+    //! Throw an error if elements reference nodes which do not exist or their number does not match the element type.
+    void checkElementNodes(const RModel &model)
+    {
+        for (uint i=0;i<model.getNElements();i++)
+        {
+            const RElement &rElement = model.getElement(i);
+            if (rElement.getType() == R_ELEMENT_NONE)
+            {
+                throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"Element #%u has an unknown type.",i);
+            }
+            if (rElement.size() != RElement::getNNodes(rElement.getType()))
+            {
+                throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"Element #%u has %u nodes instead of %u.",
+                             i,rElement.size(),RElement::getNNodes(rElement.getType()));
+            }
+            for (uint j=0;j<rElement.size();j++)
+            {
+                if (rElement.getNodeId(j) >= model.getNNodes())
+                {
+                    throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"Element #%u references node #%u which does not exist.",
+                                 i,rElement.getNodeId(j));
+                }
+            }
+        }
+    }
+
+    //! Throw an error if element groups reference elements which do not exist.
+    void checkGroupElements(const RModel &model)
+    {
+        for (uint i=0;i<model.getNElementGroups();i++)
+        {
+            const RElementGroup *pElementGroup = model.getElementGroupPtr(i);
+            for (uint j=0;j<pElementGroup->size();j++)
+            {
+                if (pElementGroup->get(j) >= model.getNElements())
+                {
+                    throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"Entity \'%s\' references element #%u which does not exist.",
+                                 pElementGroup->getName().toUtf8().constData(),pElementGroup->get(j));
+                }
+            }
+        }
+    }
+
+    //! Remove references to element groups which do not exist.
+    template <typename T>
+    void removeInvalidGroupIDs(std::vector<T> &entities, uint nElementGroups)
+    {
+        for (T &entity : entities)
+        {
+            std::vector<uint> &groupIDs = entity.getElementGroupIDs();
+            const auto last = std::remove_if(groupIDs.begin(),groupIDs.end(),[nElementGroups](uint id) { return id >= nElementGroups; });
+            if (last != groupIDs.end())
+            {
+                RLogger::warning("Entity \'%s\' references entities which do not exist.\n",entity.getName().toUtf8().constData());
+                groupIDs.erase(last,groupIDs.end());
+            }
         }
     }
 
@@ -520,10 +599,19 @@ void RModel::read(const QString &fileName)
         throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
     }
 
+    // Limit number of followed links to protect against link cycles.
+    const uint maxLinks = 32;
+    uint nFiles = 0;
+
     QString targetFileName(fileName);
 
     while (!targetFileName.isEmpty())
     {
+        if (nFiles++ > maxLinks)
+        {
+            throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"Too many links were followed from the file \'%s\'.",fileName.toUtf8().constData());
+        }
+
         QString ext = RFileUtils::getExtension(targetFileName);
 
         try
@@ -535,6 +623,10 @@ void RModel::read(const QString &fileName)
             else if (ext == RModel::getDefaultFileExtension(true))
             {
                 targetFileName = this->readBinary(targetFileName);
+            }
+            else if (ext == RModel::getJsonFileExtension())
+            {
+                targetFileName = this->readJson(targetFileName);
             }
             else
             {
@@ -611,7 +703,7 @@ QString RModel::write(const QString &fileName, bool writeLinkFile) const
 
     try
     {
-        if (writeLinkFile)
+        if (writeLinkFile && ext != RModel::getJsonFileExtension())
         {
             RModel::writeLink(linkFileName,targetFileName);
         }
@@ -623,6 +715,18 @@ QString RModel::write(const QString &fileName, bool writeLinkFile) const
         else if (ext == RModel::getDefaultFileExtension(true))
         {
             this->writeBinary(writeLinkFile?targetFileName:linkFileName);
+        }
+        else if (ext == RModel::getJsonFileExtension())
+        {
+            // Json is meant for exchange, therefore the model file is always a whole model and not a link.
+            // Model without records is a single file.
+            QStringList fileNames;
+            if (writeLinkFile && recordNumber > 0)
+            {
+                fileNames.append(targetFileName);
+            }
+            fileNames.append(linkFileName);
+            this->writeJson(fileNames);
         }
         else
         {
@@ -648,6 +752,18 @@ QString RModel::write(const QString &fileName, bool writeLinkFile) const
 
     return linkFileName;
 } /* RModel::write */
+
+
+bool RModel::getJsonCompact() const
+{
+    return this->jsonCompact;
+} /* RModel::getJsonCompact */
+
+
+void RModel::setJsonCompact(bool jsonCompact)
+{
+    this->jsonCompact = jsonCompact;
+} /* RModel::setJsonCompact */
 
 
 void RModel::exportTo (RModelMsh &modelMsh) const
@@ -8403,6 +8519,12 @@ QString RModel::getDefaultFileExtension(bool binary)
 } /* RModel::getDefaultFileExtension */
 
 
+QString RModel::getJsonFileExtension()
+{
+    return "json";
+} /* RModel::getJsonFileExtension */
+
+
 void RModel::writeLink(const QString &linkFileName, const QString &targetFileName)
 {
     if (linkFileName.isEmpty() || targetFileName.isEmpty())
@@ -8428,6 +8550,106 @@ void RModel::writeLink(const QString &linkFileName, const QString &targetFileNam
 
     RFileUtils::writeLink(linkFileName,targetFileName,version,binary);
 } /* RModel::writeLink */
+
+
+QString RModel::readLinkTarget(const QString &fileName)
+{
+    const QString ext = RFileUtils::getExtension(fileName);
+
+    if (ext == RModel::getJsonFileExtension())
+    {
+        // Link file has only one short value, do not parse whole models.
+        const qint64 maxLinkFileSize = 65536;
+
+        QFile linkFile(fileName);
+        if (linkFile.size() > maxLinkFileSize || !linkFile.open(QIODevice::ReadOnly))
+        {
+            return QString();
+        }
+        const QString target = QJsonDocument::fromJson(linkFile.readAll()).object()[jsonLinkKey].toString();
+        return target.isEmpty() ? QString() : RFileUtils::findLinkTargetFileName(fileName,target);
+    }
+
+    const bool binary = (ext == RModel::getDefaultFileExtension(true));
+    if (!binary && ext != RModel::getDefaultFileExtension(false))
+    {
+        return QString();
+    }
+
+    RFile linkFile(fileName,binary ? RFile::BINARY : RFile::ASCII);
+    if (!linkFile.open(binary ? QIODevice::ReadOnly : (QIODevice::ReadOnly | QIODevice::Text)))
+    {
+        return QString();
+    }
+
+    RFileHeader fileHeader;
+    try
+    {
+        if (binary)
+        {
+            RFileIO::readBinary(linkFile,fileHeader);
+        }
+        else
+        {
+            RFileIO::readAscii(linkFile,fileHeader);
+        }
+    }
+    catch (const RError &)
+    {
+        return QString();
+    }
+
+    if (fileHeader.getType() != R_FILE_TYPE_LINK)
+    {
+        return QString();
+    }
+    return RFileUtils::findLinkTargetFileName(fileName,fileHeader.getInformation());
+} /* RModel::readLinkTarget */
+
+
+QStringList RModel::removeRecords(const QString &fileName, const QStringList &recordFileNames)
+{
+    const QString modelFileName = RFileUtils::getFileNameWithOutTimeStep(fileName);
+
+    // Record without which the model could not be opened.
+    const QString neededFileName = RFileUtils::fileExists(modelFileName) ? RModel::readLinkTarget(modelFileName) : fileName;
+
+    QStringList failedFileNames;
+
+    for (const QString &recordFileName : recordFileNames)
+    {
+        if (QFileInfo(recordFileName) == QFileInfo(modelFileName))
+        {
+            // This is the model and not its record.
+            continue;
+        }
+
+        if (!neededFileName.isEmpty() && QFileInfo(recordFileName) == QFileInfo(neededFileName))
+        {
+            RLogger::info("Moving file \'%s\' to \'%s\'\n",recordFileName.toUtf8().constData(),modelFileName.toUtf8().constData());
+
+            // Link file is replaced in one step, which QFile::rename() does not do.
+            std::error_code errorCode;
+            std::filesystem::rename(QFileInfo(recordFileName).filesystemAbsoluteFilePath(),
+                                    QFileInfo(modelFileName).filesystemAbsoluteFilePath(),
+                                    errorCode);
+            if (errorCode)
+            {
+                failedFileNames.append(recordFileName);
+            }
+            continue;
+        }
+
+        RLogger::info("Removing file \'%s\'\n",recordFileName.toUtf8().constData());
+
+        if (!QFile::remove(recordFileName))
+        {
+            failedFileNames.append(recordFileName);
+        }
+    }
+
+    return failedFileNames;
+} /* RModel::removeRecords */
 
 
 RVersion RModel::readFileVersion(const QString &fileName)
@@ -8963,9 +9185,9 @@ void RModel::writeAscii(const QString &fileName) const
     // Writing mesh/model values
 
     RLogger::debug("Name: '%s'\n",this->name.toUtf8().constData());
-    RFileIO::writeAscii(modelFile,"\"" + this->name + "\"");
+    RFileIO::writeAscii(modelFile,RFileIO::toQuotedString(this->name));
     RLogger::debug("Description: '%s'\n",this->description.toUtf8().constData());
-    RFileIO::writeAscii(modelFile,"\"" + this->description + "\"");
+    RFileIO::writeAscii(modelFile,RFileIO::toQuotedString(this->description));
     RLogger::debug("Nodes: %u\n",this->getNNodes());
     RFileIO::writeAscii(modelFile,this->getNNodes());
     for (uint i=0;i<this->getNNodes();i++)
@@ -9741,3 +9963,127 @@ uint RModel::findNearNode(const RNode &node, double tolerance, bool findNearest,
 
     return nearNode;
 } /* RModel::findNearNode */
+
+
+QString RModel::readJson(const QString &fileName)
+{
+    if (fileName.isEmpty())
+    {
+        throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
+    }
+
+    RLogger::info("Reading json model file \'%s\'\n",fileName.toUtf8().constData());
+
+    QFile modelFile(fileName);
+
+    if (!modelFile.open(QIODevice::ReadOnly))
+    {
+        throw RError(RError::Type::OpenFile,R_ERROR_REF,"Failed to open the file \'%s\'.",fileName.toUtf8().constData());
+    }
+
+    QJsonParseError parseError;
+    const QByteArray text = modelFile.readAll();
+    modelFile.close();
+    const QJsonDocument document = QJsonDocument::fromJson(text,&parseError);
+
+    if (parseError.error != QJsonParseError::NoError)
+    {
+        throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"Failed to parse the file \'%s\' at position %lld: %s.",
+                     fileName.toUtf8().constData(),
+                     static_cast<long long>(parseError.offset),
+                     parseError.errorString().toUtf8().constData());
+    }
+
+    const QJsonObject json = document.object();
+
+    if (json[jsonLinkKey].isString() && !json[jsonLinkKey].toString().isEmpty())
+    {
+        const QString targetFileName = RFileUtils::findLinkTargetFileName(fileName,json[jsonLinkKey].toString());
+        RLogger::info("File \'%s\' is a link file pointing to \'%s\'\n",fileName.toUtf8().constData(),targetFileName.toUtf8().constData());
+        return targetFileName;
+    }
+
+    // Any Json object can be converted to a model, therefore make sure that it is one.
+    if (!json["nodes"].isArray() || !json["elements"].isArray())
+    {
+        throw RError(RError::Type::InvalidFileFormat,R_ERROR_REF,"File \'%s\' does not contain a model.",fileName.toUtf8().constData());
+    }
+
+    RModel model = RModel::fromJson(json);
+
+    checkElementNodes(model);
+    checkGroupElements(model);
+
+    removeInvalidGroupIDs(model.vectorFields,model.getNElementGroups());
+    removeInvalidGroupIDs(model.scalarFields,model.getNElementGroups());
+    removeInvalidGroupIDs(model.cuts,model.getNElementGroups());
+    removeInvalidGroupIDs(model.isos,model.getNElementGroups());
+
+    // Results are optional, their size must follow the mesh.
+    model.nnodes = model.getNNodes();
+    model.nelements = model.getNElements();
+    for (uint i=model.getNVariables();i>0;i--)
+    {
+        const RVariable &rVariable = model.getVariable(i-1);
+        if (rVariable.getApplyType() != R_VARIABLE_APPLY_NODE && rVariable.getApplyType() != R_VARIABLE_APPLY_ELEMENT)
+        {
+            continue;
+        }
+        const uint nValues = (rVariable.getApplyType() == R_VARIABLE_APPLY_NODE) ? model.getNNodes() : model.getNElements();
+        bool matches = true;
+        for (uint j=0;j<rVariable.getNVectors();j++)
+        {
+            matches = matches && (rVariable[j].size() == nValues);
+        }
+        if (!matches)
+        {
+            RLogger::warning("Results of variable \'%s\' do not match the mesh and were removed.\n",rVariable.getName().toUtf8().constData());
+            model.removeVariable(i-1);
+        }
+    }
+
+    if (!neighborsValid(model.surfaceNeigs,model.getNElements()) ||
+        !neighborsValid(model.volumeNeigs,model.getNElements()))
+    {
+        RLogger::info("Calculating element neighbors\n");
+        model.setSurfaceNeighbors(model.findSurfaceNeighbors());
+        model.setVolumeNeighbors(model.findVolumeNeighbors());
+    }
+
+    // Indented file has a line break behind the opening bracket.
+    const QByteArray begin = text.left(64).trimmed();
+    model.jsonCompact = !(begin.startsWith("{\n") || begin.startsWith("{\r"));
+
+    this->RModel::operator =(model);
+
+    return QString();
+} /* RModel::readJson */
+
+
+void RModel::writeJson(const QStringList &fileNames) const
+{
+    // Indentation takes most of the file.
+    const QByteArray text = QJsonDocument(this->toJson()).toJson(this->jsonCompact ? QJsonDocument::Compact : QJsonDocument::Indented);
+
+    for (const QString &fileName : fileNames)
+    {
+        if (fileName.isEmpty())
+        {
+            throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
+        }
+
+        RLogger::info("Writing json model file \'%s\'\n",fileName.toUtf8().constData());
+
+        QSaveFile modelFile(fileName);
+
+        if (!modelFile.open(QIODevice::WriteOnly))
+        {
+            throw RError(RError::Type::OpenFile,R_ERROR_REF,"Failed to open the file \'%s\'.",fileName.toUtf8().constData());
+        }
+
+        if (modelFile.write(text) != text.size() || !modelFile.commit())
+        {
+            throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write the file \'%s\'.",fileName.toUtf8().constData());
+        }
+    }
+} /* RModel::writeJson */

@@ -114,6 +114,10 @@ RVectorField RVectorField::fromJson(const QJsonObject &json)
     RVectorField vectorField;
 
     static_cast<REntityGroup&>(vectorField) = REntityGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        vectorField.setName(RVectorField::defaultName);
+    }
     if (QString typeId; RJson::read(json,"variableType",typeId))
     {
         vectorField.variableType = RVariable::getTypeFromId(typeId);

@@ -59,94 +59,89 @@ namespace RFileUtils
         return dir.filePath(fileName);
     }
 
-    QString getFileNameWithTimeStep(const QString &fileName, unsigned int timeStepNumber, unsigned int numberWidth)
+    //! Number of digits of the time step number in file names.
+    static const int timeStepWidth = 8;
+
+    //! Number of digits used by older versions.
+    static const int oldTimeStepWidth = 5;
+
+    //! Remove time step from the file name and return position at which it belongs.
+    static qsizetype removeTimeStep(QString &fileName)
     {
-        if (fileName.isEmpty())
-        {
-            return QString();
-        }
-
-        QString timeStepString = QString("%1").arg(timeStepNumber, numberWidth, 10, QChar('0')).toUpper();
-
-        QString fileNameWithTs(fileName);
-
-        int dashPos = fileName.lastIndexOf("-");
-        int dotPos = fileName.lastIndexOf(".");
+        const qsizetype dashPos = fileName.lastIndexOf('-');
+        qsizetype dotPos = fileName.lastIndexOf('.');
 
         if (dotPos < 0)
         {
             dotPos = fileName.size();
         }
-
-        if (dashPos < 0)
+        if (dashPos < 0 || dashPos > dotPos)
         {
-            dashPos = dotPos;
+            return dotPos;
         }
 
-        bool replace = false;
-        if (dashPos != dotPos && (dotPos-dashPos-1) == int(numberWidth))
+        const QString number = fileName.mid(dashPos+1,dotPos-dashPos-1);
+
+        for (const QChar &digit : number)
         {
-            replace = true;
-            for (uint i=0;i<numberWidth;i++)
+            if (!digit.isDigit())
             {
-                if (!fileName[i+dashPos+1].isDigit())
-                {
-                    replace = false;
-                    break;
-                }
+                return dotPos;
             }
         }
-        if (replace)
+        // Two leading zeroes tell time steps from dates.
+        if ((number.size() == timeStepWidth && number.startsWith("00")) || number.size() == oldTimeStepWidth)
         {
-            fileNameWithTs.replace(dashPos+1,dotPos-dashPos-1,timeStepString);
+            fileName.remove(dashPos,dotPos-dashPos);
+            return dashPos;
         }
-        else
-        {
-            fileNameWithTs.insert(dotPos,QString("-").append(timeStepString));
-        }
-
-        return fileNameWithTs;
+        return dotPos;
     }
 
-    QString getFileNameWithOutTimeStep(const QString &fileName, unsigned int numberWidth)
+    //! Create file name containing time step with given number of digits.
+    static QString buildFileNameWithTimeStep(const QString &fileName, unsigned int timeStepNumber, int width)
     {
         if (fileName.isEmpty())
         {
             return QString();
         }
 
-        int dashPos = fileName.lastIndexOf("-");
-        int dotPos = fileName.lastIndexOf(".");
+        QString fileNameWithTs(fileName);
+        const qsizetype position = removeTimeStep(fileNameWithTs);
 
-        if (dotPos < 0)
-        {
-            dotPos = fileName.size();
-        }
+        return fileNameWithTs.insert(position,QString("-%1").arg(timeStepNumber,width,10,QChar('0')));
+    }
 
-        if (dashPos < 0)
-        {
-            return fileName;
-        }
+    QString getFileNameWithTimeStep(const QString &fileName, unsigned int timeStepNumber)
+    {
+        return buildFileNameWithTimeStep(fileName,timeStepNumber,timeStepWidth);
+    }
 
-        if (dashPos != dotPos && (dotPos-dashPos-1) == int(numberWidth))
+    QString getFileNameWithOutTimeStep(const QString &fileName)
+    {
+        QString fileNameWithoutTs(fileName);
+        removeTimeStep(fileNameWithoutTs);
+        return fileNameWithoutTs;
+    }
+
+    QStringList findFilesWithTimeStep(const QString &fileName, unsigned int timeStepNumber)
+    {
+        QStringList fileNames;
+        for (int width : {timeStepWidth, oldTimeStepWidth})
         {
-            for (uint i=0;i<numberWidth;i++)
+            const QString fileNameWithTs = buildFileNameWithTimeStep(fileName,timeStepNumber,width);
+            if (!fileNameWithTs.isEmpty() && fileExists(fileNameWithTs) && !fileNames.contains(fileNameWithTs))
             {
-                if (!fileName[i+dashPos+1].isDigit())
-                {
-                    return fileName;
-                }
+                fileNames.append(fileNameWithTs);
             }
-            QString fileNameWithoutTs(fileName);
-
-            fileNameWithoutTs.remove(dashPos,dotPos-dashPos);
-
-            return fileNameWithoutTs;
         }
-        else
-        {
-            return fileName;
-        }
+        return fileNames;
+    }
+
+    QString findFileNameWithTimeStep(const QString &fileName, unsigned int timeStepNumber)
+    {
+        const QStringList fileNames = findFilesWithTimeStep(fileName,timeStepNumber);
+        return fileNames.isEmpty() ? getFileNameWithTimeStep(fileName,timeStepNumber) : fileNames.first();
     }
 
     QString getFileNameWithSuffix(const QString &fileName, const QString &suffix)

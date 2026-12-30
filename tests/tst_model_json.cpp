@@ -1,11 +1,14 @@
 #include <cmath>
 #include <limits>
 
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <rbl_error.h>
 
 #include "rml_model.h"
 
@@ -19,6 +22,18 @@ private slots:
     void roundTrip();
     void nonFiniteValues();
     void invalidValues();
+    void isoDefaults();
+    void defaultNames();
+    void fileRoundTrip();
+    void fileRecords();
+    void fileSingle();
+    void fileLayout();
+    void fileLink();
+    void fileLinkCycle();
+    void fileWithoutOptionalData();
+    void fileInvalidReferences();
+    void fileInvalid_data();
+    void fileInvalid();
 };
 
 namespace
@@ -110,6 +125,13 @@ namespace
         return model;
     }
 
+    static void createLink(const QString &fileName, const QString &target)
+    {
+        QFile file(fileName);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QJsonDocument(QJsonObject({{"link",target}})).toJson());
+    }
+
     //! Return content of the binary file the model is written to.
     QByteArray toBinary(const RModel &model)
     {
@@ -190,6 +212,241 @@ void TestModelJson::invalidValues()
     QCOMPARE(model.getNSurfaces(), 1u);
     QCOMPARE(model.getSurface(0).getThickness(), RSurface().getThickness());
     QCOMPARE(model.getSurface(0).size(), 0u);
+}
+
+//! Iso constructed without a variable is written and read as such.
+void TestModelJson::isoDefaults()
+{
+    QCOMPARE(RIso().getVariableType(), R_VARIABLE_NONE);
+    QCOMPARE(RIso().getVariableValue(), 0.0);
+
+    const RIso iso = RIso::fromJson(QJsonObject());
+    QCOMPARE(iso.getVariableType(), R_VARIABLE_NONE);
+    QCOMPARE(iso.getVariableValue(), 0.0);
+    QCOMPARE(iso.toJson()["variableType"].toString(), QString("var-none"));
+}
+
+//! Entities without a name get the default one of their class.
+void TestModelJson::defaultNames()
+{
+    const QJsonObject json;
+    QCOMPARE(RPoint::fromJson(json).getName(), RPoint::defaultName);
+    QCOMPARE(RLine::fromJson(json).getName(), RLine::defaultName);
+    QCOMPARE(RSurface::fromJson(json).getName(), RSurface::defaultName);
+    QCOMPARE(RVolume::fromJson(json).getName(), RVolume::defaultName);
+    QCOMPARE(RVectorField::fromJson(json).getName(), RVectorField::defaultName);
+    QCOMPARE(RScalarField::fromJson(json).getName(), RScalarField::defaultName);
+    QCOMPARE(RStreamLine::fromJson(json).getName(), RStreamLine::defaultName);
+    QCOMPARE(RCut::fromJson(json).getName(), RCut::defaultName);
+    QCOMPARE(RIso::fromJson(json).getName(), RIso::defaultName);
+
+    // Empty name is a name too.
+    QCOMPARE(RCut::fromJson(QJsonObject({{"name",""}})).getName(), QString());
+}
+
+void TestModelJson::fileRoundTrip()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("model." + RModel::getJsonFileExtension());
+    const RModel model = createModel();
+
+    QCOMPARE(model.write(fileName), fileName);
+
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.toJson(), model.toJson());
+}
+
+//! Each time step has its own file, model file is a whole model with the last written one.
+void TestModelJson::fileRecords()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("model.json");
+    RModel model = createModel();
+    model.getTimeSolver().setEnabled(true);
+    model.getTimeSolver().setTimes({0.0,1.0});
+
+    model.getTimeSolver().setCurrentTimeStep(0);
+    QCOMPARE(model.write(fileName), fileName);
+    const QJsonObject first = model.toJson();
+    model.getTimeSolver().setCurrentTimeStep(1);
+    QCOMPARE(model.write(fileName), fileName);
+    const QJsonObject second = model.toJson();
+    QVERIFY(first != second);
+
+    QCOMPARE(QDir(dir.path()).entryList(QDir::Files,QDir::Name),
+             QStringList({"model-00000001.json","model-00000002.json","model.json"}));
+
+    QFile modelFile(fileName);
+    QVERIFY(modelFile.open(QIODevice::ReadOnly));
+    const QByteArray text = modelFile.readAll();
+    QCOMPARE(QJsonDocument::fromJson(text).object(), second);
+    QVERIFY2(!text.contains('\n'), "File is not compact.");
+
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.toJson(), second);
+    readModel.read(dir.filePath("model-00000001.json"));
+    QCOMPARE(readModel.toJson(), first);
+}
+
+//! Without link file, and without records, whole model is in a single file.
+void TestModelJson::fileSingle()
+{
+    RModel model = createModel();
+
+    QTemporaryDir noLinkDir;
+    model.getTimeSolver().setEnabled(true);
+    model.write(noLinkDir.filePath("model.json"),false);
+    QCOMPARE(QDir(noLinkDir.path()).entryList(QDir::Files), QStringList("model.json"));
+
+    QTemporaryDir steadyDir;
+    model.getTimeSolver().setEnabled(false);
+    model.write(steadyDir.filePath("model.json"),true);
+    QCOMPARE(QDir(steadyDir.path()).entryList(QDir::Files), QStringList("model.json"));
+
+    RModel readModel;
+    readModel.read(steadyDir.filePath("model.json"));
+    QCOMPARE(readModel.toJson(), model.toJson());
+}
+
+//! Files are compact by default, layout of the read file is kept when the model is written.
+void TestModelJson::fileLayout()
+{
+    const auto isCompact = [](const QString &fileName)
+    {
+        QFile file(fileName);
+        return file.open(QIODevice::ReadOnly) && !file.readAll().contains('\n');
+    };
+
+    QTemporaryDir dir;
+    RModel model = createModel();
+    model.getTimeSolver().setEnabled(false);
+    QVERIFY(model.getJsonCompact());
+
+    model.write(dir.filePath("compact.json"));
+    QVERIFY(isCompact(dir.filePath("compact.json")));
+    model.setJsonCompact(false);
+    model.write(dir.filePath("expanded.json"));
+    QVERIFY(!isCompact(dir.filePath("expanded.json")));
+
+    // Layout is not part of the model.
+    RModel readModel;
+    readModel.read(dir.filePath("expanded.json"));
+    QVERIFY(!readModel.getJsonCompact());
+    QCOMPARE(readModel.toJson(), model.toJson());
+    readModel.write(dir.filePath("copy.json"));
+    QVERIFY(!isCompact(dir.filePath("copy.json")));
+
+    readModel.read(dir.filePath("compact.json"));
+    QVERIFY(readModel.getJsonCompact());
+    QCOMPARE(readModel.toJson(), model.toJson());
+
+    QVERIFY(!RModel(model).getJsonCompact());
+}
+
+//! Link files are not written any more, but can be read.
+void TestModelJson::fileLink()
+{
+    QTemporaryDir dir;
+    RModel model = createModel();
+    model.getTimeSolver().setEnabled(false);
+    model.write(dir.filePath("target.json"));
+    createLink(dir.filePath("model.json"),"target.json");
+
+    RModel readModel;
+    readModel.read(dir.filePath("model.json"));
+    QCOMPARE(readModel.toJson(), model.toJson());
+}
+
+void TestModelJson::fileLinkCycle()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("model.json");
+    createLink(fileName,"model.json");
+
+    RModel model;
+    QVERIFY_THROWS_EXCEPTION(RError, model.read(fileName));
+}
+
+//! Neighbors and sizes of results are found if they are left out.
+void TestModelJson::fileWithoutOptionalData()
+{
+    QTemporaryDir dir;
+
+    // Two triangles sharing an edge.
+    QJsonObject json = QJsonDocument::fromJson(R"({
+        "nodes": [ {"x":0,"y":0,"z":0}, {"x":1,"y":0,"z":0}, {"x":1,"y":1,"z":0}, {"x":0,"y":1,"z":0} ],
+        "elements": [ {"type":"elem-triangle1","nodeIDs":[0,1,2]}, {"type":"elem-triangle1","nodeIDs":[0,2,3]} ],
+        "surfaces": [ {"elementIDs":[0,1]} ]
+    })").object();
+    QFile file(dir.filePath("model.json"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(QJsonDocument(json).toJson());
+    file.close();
+
+    RModel model;
+    model.read(file.fileName());
+
+    QVERIFY(model.getNeighborIDs(0));
+    QCOMPARE(*model.getNeighborIDs(0), RUVector(1,1));
+    QCOMPARE(*model.getNeighborIDs(1), RUVector(1,0));
+    QCOMPARE(model.RResults::getNNodes(), 4u);
+    QCOMPARE(model.RResults::getNElements(), 2u);
+}
+
+//! References of post-processing entities and results which do not fit the mesh are removed.
+void TestModelJson::fileInvalidReferences()
+{
+    QTemporaryDir dir;
+    RModel model = createModel();
+    model.getCut(0).addElementGroupID(100);
+    model.getVariable(0).resize(1,model.getNNodes()-1);
+    std::vector<RUVector> surfaceNeighbors(model.getNElements());
+    surfaceNeighbors[2].push_back(100);
+    model.setSurfaceNeighbors(surfaceNeighbors);
+
+    const QString fileName = dir.filePath("model.json");
+    model.write(fileName);
+
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.getCut(0).getElementGroupIDs(), std::vector<uint>({3}));
+    QCOMPARE(readModel.getNVariables(), 0u);
+    QVERIFY(readModel.getNeighborIDs(2)->empty());
+}
+
+void TestModelJson::fileInvalid_data()
+{
+    QTest::addColumn<QByteArray>("text");
+
+    const QByteArray nodes(R"("nodes": [ {"x":0,"y":0,"z":0}, {"x":1,"y":0,"z":0} ])");
+
+    QTest::newRow("empty file") << QByteArray();
+    QTest::newRow("not json") << QByteArray("{ \"nodes\": [");
+    QTest::newRow("not a model") << QByteArray("{ \"name\": \"Steel\" }");
+    QTest::newRow("unknown element type") << QByteArray("{" + nodes + R"(, "elements": [ {"type":"elem-quadrilateral1","nodeIDs":[0,1,0,1]} ] })");
+    QTest::newRow("wrong number of nodes") << QByteArray("{" + nodes + R"(, "elements": [ {"type":"elem-truss1","nodeIDs":[0]} ] })");
+    QTest::newRow("node out of range") << QByteArray("{" + nodes + R"(, "elements": [ {"type":"elem-truss1","nodeIDs":[0,2]} ] })");
+    QTest::newRow("element out of range") << QByteArray("{" + nodes + R"(, "elements": [ {"type":"elem-truss1","nodeIDs":[0,1]} ], "lines": [ {"elementIDs":[1]} ] })");
+}
+
+void TestModelJson::fileInvalid()
+{
+    QFETCH(QByteArray, text);
+
+    QTemporaryDir dir;
+    QFile file(dir.filePath("model.json"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(text);
+    file.close();
+
+    RModel model = createModel();
+    const QJsonObject original = model.toJson();
+    QVERIFY_THROWS_EXCEPTION(RError, model.read(file.fileName()));
+
+    // Failed read leaves the model as it was.
+    QCOMPARE(model.toJson(), original);
 }
 
 QTEST_APPLESS_MAIN(TestModelJson)

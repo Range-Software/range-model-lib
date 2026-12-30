@@ -55,6 +55,10 @@ RPoint RPoint::fromJson(const QJsonObject &json)
     RPoint point;
 
     static_cast<RElementGroup&>(point) = RElementGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        point.setName(RPoint::defaultName);
+    }
     RJson::read(json,"volume",point.volume);
 
     return point;

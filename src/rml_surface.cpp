@@ -261,6 +261,10 @@ RSurface RSurface::fromJson(const QJsonObject &json)
     RSurface surface;
 
     static_cast<RElementGroup&>(surface) = RElementGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        surface.setName(RSurface::defaultName);
+    }
     RJson::read(json,"thickness",surface.thickness);
 
     return surface;

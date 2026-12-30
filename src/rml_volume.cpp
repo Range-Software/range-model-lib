@@ -62,6 +62,10 @@ RVolume RVolume::fromJson(const QJsonObject &json)
     RVolume volume;
 
     static_cast<RElementGroup&>(volume) = RElementGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        volume.setName(RVolume::defaultName);
+    }
 
     return volume;
 } /* RVolume::fromJson */

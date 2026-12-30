@@ -106,6 +106,10 @@ RCut RCut::fromJson(const QJsonObject &json)
     RCut cut;
 
     static_cast<REntityGroup&>(cut) = REntityGroup::fromJson(json);
+    if (!json["name"].isString())
+    {
+        cut.setName(RCut::defaultName);
+    }
     if (const QJsonValue v = json["plane"]; v.isObject())
     {
         const QJsonObject jPlane = v.toObject();
