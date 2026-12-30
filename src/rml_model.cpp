@@ -17,6 +17,7 @@
 #include <float.h>
 
 #include <rbl_error.h>
+#include <rbl_gzip.h>
 #include <rbl_logger.h>
 #include <rbl_progress.h>
 
@@ -625,7 +626,7 @@ void RModel::read(const QString &fileName)
             {
                 targetFileName = this->readBinary(targetFileName);
             }
-            else if (ext == RModel::getJsonFileExtension())
+            else if (RModel::isJsonFileExtension(ext))
             {
                 targetFileName = this->readJson(targetFileName);
             }
@@ -739,7 +740,7 @@ void RModel::writeFile(const QString &fileName) const
         {
             this->writeBinary(fileName);
         }
-        else if (ext == RModel::getJsonFileExtension())
+        else if (RModel::isJsonFileExtension(ext))
         {
             this->writeJson(fileName);
         }
@@ -8556,10 +8557,16 @@ QString RModel::getDefaultFileExtension(bool binary)
 } /* RModel::getDefaultFileExtension */
 
 
-QString RModel::getJsonFileExtension()
+QString RModel::getJsonFileExtension(bool compressed)
 {
-    return "json";
+    return compressed ? "json.gz" : "json";
 } /* RModel::getJsonFileExtension */
+
+
+bool RModel::isJsonFileExtension(const QString &extension)
+{
+    return extension == RModel::getJsonFileExtension(false) || extension == RModel::getJsonFileExtension(true);
+} /* RModel::isJsonFileExtension */
 
 
 QString RModel::readLinkTarget(const QString &fileName)
@@ -9998,8 +10005,13 @@ QString RModel::readJson(const QString &fileName)
     }
 
     QJsonParseError parseError;
-    const QByteArray text = modelFile.readAll();
+    QByteArray text = modelFile.readAll();
     modelFile.close();
+    // Extension does not decide, some programs uncompress a file and keep its name.
+    if (RGzip::isCompressed(text))
+    {
+        text = RGzip::uncompress(text);
+    }
     const QJsonDocument document = QJsonDocument::fromJson(text,&parseError);
 
     if (parseError.error != QJsonParseError::NoError)
@@ -10085,8 +10097,14 @@ void RModel::writeJson(const QString &fileName) const
 
     RLogger::info("Writing json model file \'%s\'\n",fileName.toUtf8().constData());
 
+    const bool compressed = (RFileUtils::getExtension(fileName) == RModel::getJsonFileExtension(true));
+
     // Indentation takes most of the file.
-    const QByteArray text = QJsonDocument(this->toJson()).toJson(this->jsonCompact ? QJsonDocument::Compact : QJsonDocument::Indented);
+    QByteArray text = QJsonDocument(this->toJson()).toJson(this->jsonCompact || compressed ? QJsonDocument::Compact : QJsonDocument::Indented);
+    if (compressed)
+    {
+        text = RGzip::compress(text);
+    }
 
     QSaveFile modelFile(fileName);
 

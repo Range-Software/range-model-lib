@@ -24,6 +24,9 @@
   - time steps, modes and frequencies are written to separate files, as with binary files
   - files are written without indentation and line breaks, unless it is changed with new
     `RModel::setJsonCompact()`. Reading a file sets it to the layout of that file
+  - files with extension `json.gz` are compressed by gzip, see
+    `RModel::getJsonFileExtension()`. A compressed file is recognized by its content when
+    it is read
   - files with invalid references to nodes or elements are refused
   - element neighbors are calculated if they are missing
 - Model files are always whole models. `RModel::write()` no longer writes a link file which
@@ -48,6 +51,7 @@
   the same material around each node. Where vectors of two materials point against each
   other the line continues along their interface
 - Entities read from Json without a name get the default name of their class
+- `RFileUtils::getExtension()` returns `json.gz` as one extension
 - Time step number in file names has 8 digits instead of 5 (`model-00000012.rbm`):
   - `RFileUtils::getFileNameWithTimeStep()` and `getFileNameWithOutTimeStep()` no longer
     have the `numberWidth` parameter. Names with 5 digits are still recognized

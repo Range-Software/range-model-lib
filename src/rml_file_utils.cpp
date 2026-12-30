@@ -41,10 +41,24 @@ namespace RFileUtils
         return directories.size() + files.size();
     }
 
+    //! Return position of the dot in front of the extension, or size of the file name if there is none.
+    static qsizetype findExtension(const QString &fileName)
+    {
+        // Compressed file has two extensions.
+        static const QString compressedExtension(".json.gz");
+
+        if (fileName.endsWith(compressedExtension,Qt::CaseInsensitive))
+        {
+            return fileName.size() - compressedExtension.size();
+        }
+        const qsizetype dotPos = fileName.lastIndexOf('.');
+        return dotPos < 0 ? fileName.size() : dotPos;
+    }
+
     QString getExtension(const QString &fileName)
     {
-        QFileInfo fi(fileName);
-        return fi.suffix();
+        const QString name = QFileInfo(fileName).fileName();
+        return name.mid(findExtension(name) + 1);
     }
 
     QString removeExtension(const QString &fileName)
@@ -69,12 +83,8 @@ namespace RFileUtils
     static qsizetype removeTimeStep(QString &fileName)
     {
         const qsizetype dashPos = fileName.lastIndexOf('-');
-        qsizetype dotPos = fileName.lastIndexOf('.');
+        const qsizetype dotPos = findExtension(fileName);
 
-        if (dotPos < 0)
-        {
-            dotPos = fileName.size();
-        }
         if (dashPos < 0 || dashPos > dotPos)
         {
             return dotPos;

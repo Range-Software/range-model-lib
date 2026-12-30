@@ -13,6 +13,8 @@ class TestFileUtils : public QObject
 
 private slots:
 
+    void extension_data();
+    void extension();
     void timeStep_data();
     void timeStep();
     void findTimeStep();
@@ -74,6 +76,28 @@ private:
     }
 };
 
+void TestFileUtils::extension_data()
+{
+    QTest::addColumn<QString>("fileName");
+    QTest::addColumn<QString>("extension");
+
+    QTest::newRow("empty") << "" << "";
+    QTest::newRow("plain") << "/a.b/Beam.rbm" << "rbm";
+    QTest::newRow("none") << "/a.b/Beam" << "";
+    QTest::newRow("dots in name") << "/a/Beam.v2.json" << "json";
+    QTest::newRow("compressed json") << "/a/Beam.json.gz" << "json.gz";
+    QTest::newRow("compressed json, dots in name") << "/a/Beam.v2.json.gz" << "json.gz";
+    QTest::newRow("other compressed") << "/a/Beam.txt.gz" << "gz";
+}
+
+void TestFileUtils::extension()
+{
+    QFETCH(QString, fileName);
+    QFETCH(QString, extension);
+
+    QCOMPARE(RFileUtils::getExtension(fileName), extension);
+}
+
 void TestFileUtils::timeStep_data()
 {
     QTest::addColumn<QString>("fileName");
@@ -82,6 +106,9 @@ void TestFileUtils::timeStep_data()
 
     QTest::newRow("empty") << "" << "" << "";
     QTest::newRow("plain") << "/a/Beam.rbm" << "/a/Beam.rbm" << "/a/Beam-00000012.rbm";
+    QTest::newRow("double extension") << "/a/Beam.json.gz" << "/a/Beam.json.gz" << "/a/Beam-00000012.json.gz";
+    QTest::newRow("double extension, time step") << "/a/Beam-00000345.json.gz" << "/a/Beam.json.gz" << "/a/Beam-00000012.json.gz";
+    QTest::newRow("dots in name") << "/a.b/Beam.v2.rbm" << "/a.b/Beam.v2.rbm" << "/a.b/Beam.v2-00000012.rbm";
     QTest::newRow("no extension") << "Beam" << "Beam" << "Beam-00000012";
     QTest::newRow("time step") << "/a/Beam-00000345.rbm" << "/a/Beam.rbm" << "/a/Beam-00000012.rbm";
     QTest::newRow("older version") << "/a/Beam-00345.rbm" << "/a/Beam.rbm" << "/a/Beam-00000012.rbm";
@@ -127,7 +154,8 @@ void TestFileUtils::addFormats()
 
     QTest::newRow("binary") << RModel::getDefaultFileExtension(true);
     QTest::newRow("ascii") << RModel::getDefaultFileExtension(false);
-    QTest::newRow("json") << RModel::getJsonFileExtension();
+    QTest::newRow("json") << RModel::getJsonFileExtension(false);
+    QTest::newRow("compressed json") << RModel::getJsonFileExtension(true);
 }
 
 void TestFileUtils::modelRecord_data()

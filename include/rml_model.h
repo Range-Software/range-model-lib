@@ -174,6 +174,7 @@ class RModel : public RProblem, public RResults
         void writeRecord(const QString &fileName) const;
 
         //! Return true if Json files are written without indentation and line breaks.
+        //! Compressed files are always written without them.
         bool getJsonCompact() const;
 
         //! Set whether Json files are written without indentation and line breaks.
@@ -1057,8 +1058,11 @@ class RModel : public RProblem, public RResults
         //! Return default file extension.
         static QString getDefaultFileExtension(bool binary = true);
 
-        //! Return file extension of the Json file.
-        static QString getJsonFileExtension();
+        //! Return file extension of the Json file, plain or compressed by gzip.
+        static QString getJsonFileExtension(bool compressed = false);
+
+        //! Return true if given file extension belongs to a Json file, plain or compressed.
+        static bool isJsonFileExtension(const QString &extension);
 
         //! Link files are not written any more, but model files of older versions can be links.
         //! Return name of the file to which given link file points, or empty string if it is not a readable link file.
@@ -1096,12 +1100,12 @@ class RModel : public RProblem, public RResults
         //! Write to the binary file.
         void writeBinary(const QString &fileName) const;
 
-        //! Read from the Json file.
+        //! Read from the Json file, plain or compressed.
         //! If file is a link target filename is returned.
         //! RError is thrown and the model is left unchanged if the content is not a consistent model.
         QString readJson(const QString &fileName);
 
-        //! Write to the Json file.
+        //! Write to the Json file, compressed if the extension says so.
         void writeJson(const QString &fileName) const;
 
     protected:

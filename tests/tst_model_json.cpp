@@ -28,6 +28,9 @@ private slots:
     void fileRecords();
     void fileSingle();
     void fileLayout();
+    void fileCompressed();
+    void fileCompressedDamaged();
+    void fileCompressedParts();
     void fileLink();
     void fileLinkCycle();
     void fileWithoutOptionalData();
@@ -123,6 +126,19 @@ namespace
         model.setVolumeNeighbors(volumeNeighbors);
 
         return model;
+    }
+
+    static QByteArray readFile(const QString &fileName)
+    {
+        QFile file(fileName);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    }
+
+    static void writeFile(const QString &fileName, const QByteArray &data)
+    {
+        QFile file(fileName);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(data);
     }
 
     static void createLink(const QString &fileName, const QString &target)
@@ -343,6 +359,79 @@ void TestModelJson::fileLayout()
     QCOMPARE(readModel.toJson(), model.toJson());
 
     QVERIFY(!RModel(model).getJsonCompact());
+}
+
+//! Compressed file is a standard gzip file with a compact model.
+void TestModelJson::fileCompressed()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("model.json.gz");
+    RModel model = createModel();
+    model.getTimeSolver().setEnabled(false);
+    model.setJsonCompact(false);
+    QCOMPARE(model.write(fileName), fileName);
+
+    const QByteArray data = readFile(fileName);
+    QVERIFY(data.startsWith("\x1f\x8b\x08"));
+
+    // Trailer holds the size of the uncompressed file, Beam.json with the compact layout.
+    model.setJsonCompact(true);
+    model.write(dir.filePath("plain.json"));
+    const QByteArray plain = readFile(dir.filePath("plain.json"));
+    QCOMPARE(qFromLittleEndian<quint32>(data.constData() + data.size() - 4), quint32(plain.size()));
+    QVERIFY(data.size() < plain.size());
+
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.toJson(), model.toJson());
+
+    // Content is recognized also with the other extension.
+    QVERIFY(QFile::copy(fileName,dir.filePath("renamed.json")));
+    QVERIFY(QFile::copy(dir.filePath("plain.json"),dir.filePath("renamed.json.gz")));
+    for (const QString &name : {"renamed.json","renamed.json.gz"})
+    {
+        RModel renamedModel;
+        renamedModel.read(dir.filePath(name));
+        QCOMPARE(renamedModel.toJson(), model.toJson());
+    }
+}
+
+//! Damaged or incomplete file is refused and the model does not change.
+void TestModelJson::fileCompressedDamaged()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("model.json.gz");
+    RModel model = createModel();
+    model.getTimeSolver().setEnabled(false);
+    model.write(fileName);
+    const QByteArray data = readFile(fileName);
+
+    QByteArray changed(data);
+    changed[data.size()/2] = char(changed[data.size()/2] ^ 0xff);
+    QByteArray checksum(data);
+    checksum[data.size()-6] = char(checksum[data.size()-6] ^ 0xff);
+
+    for (const QByteArray &damaged : {data.left(data.size()/2),data.chopped(1),data.left(2),changed,checksum})
+    {
+        writeFile(fileName,damaged);
+        RModel readModel;
+        readModel.setName("Kept");
+        QVERIFY_THROWS_EXCEPTION(RError, readModel.read(fileName));
+        QCOMPARE(readModel.getName(), QString("Kept"));
+    }
+}
+
+//! Gzip file can consist of more parts, each compressed on its own.
+void TestModelJson::fileCompressedParts()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("model.json.gz");
+
+    // {"nodes": [], "elements": []} compressed by gzip in two parts.
+    writeFile(fileName,QByteArray::fromHex("1f8b08000000000000ffab56cacb4f492d56b252888ed551504acd0100169c76bf11000000") + QByteArray::fromHex("1f8b08000000000000ff4bcd4dcd2b2956b252888ead05007b821e460c000000"));
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.getNNodes(), 0u);
 }
 
 //! Link files are not written any more, but can be read.
