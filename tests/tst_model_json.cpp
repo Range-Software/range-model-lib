@@ -290,7 +290,7 @@ void TestModelJson::fileRecords()
     QCOMPARE(readModel.toJson(), first);
 }
 
-//! Without link file, and without records, whole model is in a single file.
+//! Without record file, and without records, whole model is in a single file.
 void TestModelJson::fileSingle()
 {
     RModel model = createModel();

@@ -165,10 +165,13 @@ class RModel : public RProblem, public RResults
 
         //! Write mesh to the file.
         //! File format is given by the extension: binary, ASCII or Json.
-        //! Each record (time step, mode or frequency) has its own file and link file points to the last written one.
-        //! Json model file is not a link, it is a whole model with the last written record.
+        //! Each record (time step, mode or frequency) has its own file, unless writeRecordFile is false.
+        //! Model file is always a whole model with the last written record.
         //! Return actual filename to which the model was saved.
-        QString write(const QString &fileName, bool writeLinkFile = true) const;
+        QString write(const QString &fileName, bool writeRecordFile = true) const;
+
+        //! Write mesh to the given file with a record. Model file is not changed.
+        void writeRecord(const QString &fileName) const;
 
         //! Return true if Json files are written without indentation and line breaks.
         bool getJsonCompact() const;
@@ -1057,14 +1060,12 @@ class RModel : public RProblem, public RResults
         //! Return file extension of the Json file.
         static QString getJsonFileExtension();
 
-        //! Write link file, ASCII or binary.
-        static void writeLink(const QString &linkFileName, const QString &targetFileName);
-
+        //! Link files are not written any more, but model files of older versions can be links.
         //! Return name of the file to which given link file points, or empty string if it is not a readable link file.
         static QString readLinkTarget(const QString &fileName);
 
         //! Remove files with records (time steps, modes or frequencies) of given model.
-        //! If the model file is a link to one of them, or if one of them is given as fileName and there is no
+        //! If the model file is a link (older versions) to one of them, or if one of them is given as fileName and there is no
         //! model file, that record becomes the model file, so that the model can still be opened.
         //! Return files which could not be removed.
         static QStringList removeRecords(const QString &fileName, const QStringList &recordFileNames);
@@ -1083,6 +1084,12 @@ class RModel : public RProblem, public RResults
         //! If file is a link target filename is returned.
         QString readBinary(const QString &fileName);
 
+        //! Write to the file in the format given by its extension.
+        void writeFile(const QString &fileName) const;
+
+        //! Copy file, existing one is replaced. Return false if it failed.
+        static bool copyFile(const QString &fileName, const QString &newFileName);
+
         //! Write to the ASCII file.
         void writeAscii(const QString &fileName) const;
 
@@ -1094,8 +1101,8 @@ class RModel : public RProblem, public RResults
         //! RError is thrown and the model is left unchanged if the content is not a consistent model.
         QString readJson(const QString &fileName);
 
-        //! Write the same content to all given Json files.
-        void writeJson(const QStringList &fileNames) const;
+        //! Write to the Json file.
+        void writeJson(const QString &fileName) const;
 
     protected:
 

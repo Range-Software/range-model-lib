@@ -16,11 +16,21 @@ private slots:
     void timeStep_data();
     void timeStep();
     void findTimeStep();
+    void modelRecord_data();
     void modelRecord();
+    void modelWithoutRecords_data();
+    void modelWithoutRecords();
+    void modelFileOnly_data();
+    void modelFileOnly();
+    void writeRecord();
+    void replaceLink_data();
+    void replaceLink();
     void removeRecords_data();
     void removeRecords();
     void removeRecordsKeepsLink();
     void removeRecordsWithoutModelFile();
+    void removeRecordsOldLink_data();
+    void removeRecordsOldLink();
     void removeRecordsOldJsonLink();
 
 private:
@@ -40,6 +50,14 @@ private:
             records.append(RFileUtils::getFileNameWithTimeStep(fileName,i+1));
         }
         return records;
+    }
+
+    static void addFormats();
+
+    static QByteArray readFile(const QString &fileName)
+    {
+        QFile file(fileName);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }
 
     static uint readTimeStep(const QString &fileName)
@@ -103,25 +121,134 @@ void TestFileUtils::findTimeStep()
     QCOMPARE(RFileUtils::findFilesWithTimeStep(fileName,3), QStringList({current,old}));
 }
 
-void TestFileUtils::modelRecord()
-{
-    QTemporaryDir dir;
-    RModel model;
-    model.getTimeSolver().setEnabled(true);
-
-    const QString fileName = dir.filePath("Beam.rbm");
-    QCOMPARE(model.write(fileName), fileName);
-    QVERIFY(QFile::exists(fileName));
-    QVERIFY(QFile::exists(dir.filePath("Beam-00000001.rbm")));
-}
-
-void TestFileUtils::removeRecords_data()
+void TestFileUtils::addFormats()
 {
     QTest::addColumn<QString>("extension");
 
     QTest::newRow("binary") << RModel::getDefaultFileExtension(true);
     QTest::newRow("ascii") << RModel::getDefaultFileExtension(false);
     QTest::newRow("json") << RModel::getJsonFileExtension();
+}
+
+void TestFileUtils::modelRecord_data()
+{
+    addFormats();
+}
+
+//! Model file is a copy of the last written record and not a link to it.
+void TestFileUtils::modelRecord()
+{
+    QFETCH(QString, extension);
+
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("Beam." + extension);
+    const QStringList records = writeRecords(fileName);
+
+    // No temporary files are left.
+    QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden).size(), 4);
+    QCOMPARE(RModel::readLinkTarget(fileName), QString());
+    QCOMPARE(readFile(fileName), readFile(records[2]));
+    QVERIFY(readFile(fileName) != readFile(records[1]));
+
+    for (const QString &record : records)
+    {
+        QVERIFY(QFile::remove(record));
+    }
+    QCOMPARE(readTimeStep(fileName), 2u);
+}
+
+void TestFileUtils::modelWithoutRecords_data()
+{
+    addFormats();
+}
+
+void TestFileUtils::modelWithoutRecords()
+{
+    QFETCH(QString, extension);
+
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("Beam." + extension);
+    RModel model;
+    model.setName("Beam");
+    QCOMPARE(model.write(fileName), fileName);
+    QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden), QStringList("Beam." + extension));
+
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.getName(), QString("Beam"));
+}
+
+void TestFileUtils::modelFileOnly_data()
+{
+    addFormats();
+}
+
+void TestFileUtils::modelFileOnly()
+{
+    QFETCH(QString, extension);
+
+    QTemporaryDir dir;
+    RModel model;
+    model.getTimeSolver().setEnabled(true);
+    QCOMPARE(model.write(dir.filePath("Beam-00000003." + extension),false), dir.filePath("Beam." + extension));
+    QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden), QStringList("Beam." + extension));
+}
+
+//! Model file does not change when a record is written alone.
+void TestFileUtils::writeRecord()
+{
+    QTemporaryDir dir;
+    const QString fileName = dir.filePath("Beam.rbm");
+    const QStringList records = writeRecords(fileName);
+    const QByteArray before = readFile(fileName);
+
+    RModel model;
+    model.read(records[0]);
+    model.setName("Changed");
+    model.writeRecord(records[0]);
+
+    QCOMPARE(readFile(fileName), before);
+    model.read(records[0]);
+    QCOMPARE(model.getName(), QString("Changed"));
+}
+
+void TestFileUtils::replaceLink_data()
+{
+    QTest::addColumn<bool>("binary");
+    QTest::newRow("binary") << true;
+    QTest::newRow("ascii") << false;
+}
+
+//! Link of an older version can be opened, and it is replaced by a whole model when the model is written.
+void TestFileUtils::replaceLink()
+{
+    QFETCH(bool, binary);
+
+    QTemporaryDir dir;
+    const QString extension = RModel::getDefaultFileExtension(binary);
+    const QString fileName = dir.filePath("Beam." + extension);
+    const QString target = dir.filePath("Beam-00000." + extension);
+    RModel model;
+    model.setName("Old");
+    model.writeRecord(target);
+    RFileUtils::writeLink(fileName,target,RModel::version,binary);
+    const QByteArray before = readFile(target);
+
+    RModel readModel;
+    readModel.read(fileName);
+    QCOMPARE(readModel.getName(), QString("Old"));
+
+    readModel.setName("New");
+    readModel.write(fileName);
+    QCOMPARE(RModel::readLinkTarget(fileName), QString());
+    QCOMPARE(readFile(target), before);
+    model.read(fileName);
+    QCOMPARE(model.getName(), QString("New"));
+}
+
+void TestFileUtils::removeRecords_data()
+{
+    addFormats();
 }
 
 //! Model can be opened without its records and holds the last one.
@@ -146,6 +273,7 @@ void TestFileUtils::removeRecordsKeepsLink()
     QTemporaryDir dir;
     const QString fileName = dir.filePath("Beam.rbm");
     const QStringList records = writeRecords(fileName);
+    RFileUtils::writeLink(fileName,records[2],RModel::version,true);
 
     // Missing file is reported.
     const QString missing = dir.filePath("Beam-00000009.rbm");
@@ -166,6 +294,29 @@ void TestFileUtils::removeRecordsWithoutModelFile()
 
     QCOMPARE(RModel::removeRecords(records[1],records), QStringList());
     QCOMPARE(QDir(dir.path()).entryList(QDir::Files), QStringList("Beam.rbm"));
+    QCOMPARE(readTimeStep(fileName), 1u);
+}
+
+void TestFileUtils::removeRecordsOldLink_data()
+{
+    QTest::addColumn<bool>("binary");
+    QTest::newRow("binary") << true;
+    QTest::newRow("ascii") << false;
+}
+
+//! Record to which the link of an older version points becomes the model file.
+void TestFileUtils::removeRecordsOldLink()
+{
+    QFETCH(bool, binary);
+
+    QTemporaryDir dir;
+    const QString name = "Beam." + RModel::getDefaultFileExtension(binary);
+    const QString fileName = dir.filePath(name);
+    const QStringList records = writeRecords(fileName);
+    RFileUtils::writeLink(fileName,records[1],RModel::version,binary);
+
+    QCOMPARE(RModel::removeRecords(fileName,records), QStringList());
+    QCOMPARE(QDir(dir.path()).entryList(QDir::Files), QStringList(name));
     QCOMPARE(readTimeStep(fileName), 1u);
 }
 

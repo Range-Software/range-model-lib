@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QScopeGuard>
+#include <QUuid>
 #include <omp.h>
 #include <stack>
 #include <set>
@@ -667,16 +668,14 @@ void RModel::read(const QString &fileName)
 } /* RModel::read */
 
 
-QString RModel::write(const QString &fileName, bool writeLinkFile) const
+QString RModel::write(const QString &fileName, bool writeRecordFile) const
 {
     if (fileName.isEmpty())
     {
         throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
     }
 
-    QString ext = RFileUtils::getExtension(fileName);
-    QString targetFileName(fileName);
-    QString linkFileName = RFileUtils::getFileNameWithOutTimeStep(fileName);
+    const QString modelFileName = RFileUtils::getFileNameWithOutTimeStep(fileName);
 
     uint recordNumber = 0;
 
@@ -699,34 +698,50 @@ QString RModel::write(const QString &fileName, bool writeLinkFile) const
         }
     }
 
-    targetFileName = RFileUtils::getFileNameWithTimeStep(linkFileName,recordNumber);
+    // Model file is always a whole model, so that it can be opened without its records.
+    if (writeRecordFile && recordNumber > 0)
+    {
+        const QString recordFileName = RFileUtils::getFileNameWithTimeStep(modelFileName,recordNumber);
+        this->writeFile(recordFileName);
+        if (RModel::copyFile(recordFileName,modelFileName))
+        {
+            return modelFileName;
+        }
+    }
+    this->writeFile(modelFileName);
+
+    return modelFileName;
+} /* RModel::write */
+
+
+void RModel::writeRecord(const QString &fileName) const
+{
+    if (fileName.isEmpty())
+    {
+        throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
+    }
+
+    this->writeFile(fileName);
+} /* RModel::writeRecord */
+
+
+void RModel::writeFile(const QString &fileName) const
+{
+    const QString ext = RFileUtils::getExtension(fileName);
 
     try
     {
-        if (writeLinkFile && ext != RModel::getJsonFileExtension())
-        {
-            RModel::writeLink(linkFileName,targetFileName);
-        }
-
         if (ext == RModel::getDefaultFileExtension(false))
         {
-            this->writeAscii(writeLinkFile?targetFileName:linkFileName);
+            this->writeAscii(fileName);
         }
         else if (ext == RModel::getDefaultFileExtension(true))
         {
-            this->writeBinary(writeLinkFile?targetFileName:linkFileName);
+            this->writeBinary(fileName);
         }
         else if (ext == RModel::getJsonFileExtension())
         {
-            // Json is meant for exchange, therefore the model file is always a whole model and not a link.
-            // Model without records is a single file.
-            QStringList fileNames;
-            if (writeLinkFile && recordNumber > 0)
-            {
-                fileNames.append(targetFileName);
-            }
-            fileNames.append(linkFileName);
-            this->writeJson(fileNames);
+            this->writeJson(fileName);
         }
         else
         {
@@ -749,9 +764,31 @@ QString RModel::write(const QString &fileName, bool writeLinkFile) const
     {
         throw RError(RError::Type::Application,R_ERROR_REF, "Unknown exception.");
     }
+} /* RModel::writeFile */
 
-    return linkFileName;
-} /* RModel::write */
+
+bool RModel::copyFile(const QString &fileName, const QString &newFileName)
+{
+    RLogger::info("Copying file \'%s\' to \'%s\'\n",fileName.toUtf8().constData(),newFileName.toUtf8().constData());
+
+    // Existing file is replaced in one step, so that there is always a file which can be opened.
+    const QString tmpFileName = newFileName + "." + QUuid::createUuid().toString(QUuid::Id128) + ".tmp";
+
+    if (QFile::copy(fileName,tmpFileName))
+    {
+        std::error_code errorCode;
+        std::filesystem::rename(QFileInfo(tmpFileName).filesystemAbsoluteFilePath(),
+                                QFileInfo(newFileName).filesystemAbsoluteFilePath(),
+                                errorCode);
+        if (!errorCode)
+        {
+            return true;
+        }
+    }
+    QFile::remove(tmpFileName);
+
+    return false;
+} /* RModel::copyFile */
 
 
 bool RModel::getJsonCompact() const
@@ -8525,33 +8562,6 @@ QString RModel::getJsonFileExtension()
 } /* RModel::getJsonFileExtension */
 
 
-void RModel::writeLink(const QString &linkFileName, const QString &targetFileName)
-{
-    if (linkFileName.isEmpty() || targetFileName.isEmpty())
-    {
-        throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
-    }
-
-    bool binary = true;
-    QString ext = RFileUtils::getExtension(linkFileName);
-
-    if (ext == RModel::getDefaultFileExtension(false))
-    {
-        binary = false;
-    }
-    else if (ext == RModel::getDefaultFileExtension(true))
-    {
-        binary = true;
-    }
-    else
-    {
-        throw RError(RError::Type::InvalidFileName,R_ERROR_REF, "Unknown extension \"" + ext + "\".");
-    }
-
-    RFileUtils::writeLink(linkFileName,targetFileName,version,binary);
-} /* RModel::writeLink */
-
-
 QString RModel::readLinkTarget(const QString &fileName)
 {
     const QString ext = RFileUtils::getExtension(fileName);
@@ -9330,7 +9340,10 @@ void RModel::writeAscii(const QString &fileName) const
     }
     RFileIO::writeAscii(modelFile,this->RResults::appliedLoad);
 
-    modelFile.commit();
+    if (!modelFile.commit())
+    {
+        throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write the file \'%s\'.",fileName.toUtf8().constData());
+    }
 
     RProgressFinalize("Done");
 } /* RModel::writeAscii */
@@ -9508,7 +9521,10 @@ void RModel::writeBinary(const QString &fileName) const
     }
     RFileIO::writeBinary(modelFile,this->RResults::appliedLoad);
 
-    modelFile.commit();
+    if (!modelFile.commit())
+    {
+        throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write the file \'%s\'.",fileName.toUtf8().constData());
+    }
 
     RProgressFinalize("Done");
 } /* RModel::writeBinary */
@@ -10060,30 +10076,27 @@ QString RModel::readJson(const QString &fileName)
 } /* RModel::readJson */
 
 
-void RModel::writeJson(const QStringList &fileNames) const
+void RModel::writeJson(const QString &fileName) const
 {
+    if (fileName.isEmpty())
+    {
+        throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
+    }
+
+    RLogger::info("Writing json model file \'%s\'\n",fileName.toUtf8().constData());
+
     // Indentation takes most of the file.
     const QByteArray text = QJsonDocument(this->toJson()).toJson(this->jsonCompact ? QJsonDocument::Compact : QJsonDocument::Indented);
 
-    for (const QString &fileName : fileNames)
+    QSaveFile modelFile(fileName);
+
+    if (!modelFile.open(QIODevice::WriteOnly))
     {
-        if (fileName.isEmpty())
-        {
-            throw RError(RError::Type::InvalidFileName,R_ERROR_REF,"No file name was provided.");
-        }
+        throw RError(RError::Type::OpenFile,R_ERROR_REF,"Failed to open the file \'%s\'.",fileName.toUtf8().constData());
+    }
 
-        RLogger::info("Writing json model file \'%s\'\n",fileName.toUtf8().constData());
-
-        QSaveFile modelFile(fileName);
-
-        if (!modelFile.open(QIODevice::WriteOnly))
-        {
-            throw RError(RError::Type::OpenFile,R_ERROR_REF,"Failed to open the file \'%s\'.",fileName.toUtf8().constData());
-        }
-
-        if (modelFile.write(text) != text.size() || !modelFile.commit())
-        {
-            throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write the file \'%s\'.",fileName.toUtf8().constData());
-        }
+    if (modelFile.write(text) != text.size() || !modelFile.commit())
+    {
+        throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write the file \'%s\'.",fileName.toUtf8().constData());
     }
 } /* RModel::writeJson */

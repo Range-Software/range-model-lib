@@ -21,16 +21,24 @@
     does
 - `RModel::read()` and `RModel::write()` support Json files with extension `json`, returned
   by new `RModel::getJsonFileExtension()`:
-  - time steps, modes and frequencies are written to separate files, as with binary files.
-    The model file is not a link, it is a whole model with the last written record
-  - a model without records is a single file
+  - time steps, modes and frequencies are written to separate files, as with binary files
   - files are written without indentation and line breaks, unless it is changed with new
     `RModel::setJsonCompact()`. Reading a file sets it to the layout of that file
   - files with invalid references to nodes or elements are refused
   - element neighbors are calculated if they are missing
+- Model files are always whole models. `RModel::write()` no longer writes a link file which
+  points to the last written record:
+  - the model file is a copy of the last written record, and a model without records is
+    a single file, without `model-00000.rbm`
+  - links written by older versions can still be read. View factor matrix files keep
+    their links
+  - `RModel::writeLink()` is removed. `RModel::writeRecord()` new method writes one record
+    and leaves the model file as it is
+- `RModel::write()` throws an error if a binary or ASCII file could not be completed, for
+  example on a full disk
 - `RModel::removeRecords()` new method removes files with records. The one to which the model
-  file points becomes the model file. `RModel::readLinkTarget()` returns the target of a
-  link file
+  file of an older version points becomes the model file. `RModel::readLinkTarget()` returns
+  the target of a link file
 - **RStreamLineTracer** new class traces stream lines. Path is integrated
   by the Dormand-Prince 5(4) method with adaptive step, and each step ends at element
   faces. `RModel::createStreamLine()` uses it instead of one straight step per element
@@ -49,7 +57,7 @@
 - Numbers in ASCII files are written with as many digits as are needed to read back the same
   number, instead of 6 significant digits
 - `RFileIO::toQuotedString()` new method prepares text for ASCII files
-- Added unit tests `tst_model_ascii`, `tst_model_json` and `tst_stream_line`
+- Added unit tests `tst_file_utils`, `tst_model_ascii`, `tst_model_json` and `tst_stream_line`
 
 ### Bug fixes
 
