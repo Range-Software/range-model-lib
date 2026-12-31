@@ -68,6 +68,12 @@
 - ASCII model files (`.ram`) could not be read back if they had cuts, isosurfaces, a double
   quote in a name, or white space in the name or units of a variable, in the name of a value
   range or in the path to the view factor matrix file
+- `RElement::createInterpolatedElement()` by value:
+  - edge between the second and the fourth node of a tetrahedron was cut with the value
+    difference of another edge, so most isosurface elements had wrong nodes
+  - a node with exactly the searched value counts as above it. A side or an edge with this
+    value is returned only for the element below it, and elements touched only at a node or
+    along an edge of a tetrahedron are empty
 
 ---
 

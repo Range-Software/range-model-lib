@@ -975,6 +975,38 @@ RInterpolatedElement RElement::createInterpolatedElement(const RPlane &plane, co
 } /* RElement::createInterpolatedElement */
 
 
+void RElement::addValueCrossing(double value,
+                                const std::vector<double> &nodeValues,
+                                const std::vector<RNode> &nodes,
+                                unsigned int elementID,
+                                unsigned int position1,
+                                unsigned int position2,
+                                RInterpolatedElement &iElement) const
+{
+    // Node with exactly the given value counts as above it. The result does not depend on order of nodes
+    // and a side with this value is taken only by the one of its two elements which lies below it.
+    const bool isAbove1 = (nodeValues[position1] >= value);
+    const bool isAbove2 = (nodeValues[position2] >= value);
+    if (isAbove1 == isAbove2)
+    {
+        return;
+    }
+
+    // Always start from the node above, elements sharing the edge then get the same point.
+    const unsigned int above = isAbove1 ? position1 : position2;
+    const unsigned int below = isAbove1 ? position2 : position1;
+
+    const RNode &node1 = nodes[this->getNodeId(above)];
+    const RNode &node2 = nodes[this->getNodeId(below)];
+    const double ratio = (value - nodeValues[above]) / (nodeValues[below] - nodeValues[above]);
+
+    iElement.push_back(RInterpolatedNode(elementID,
+                                         ratio * (node2.getX() - node1.getX()) + node1.getX(),
+                                         ratio * (node2.getY() - node1.getY()) + node1.getY(),
+                                         ratio * (node2.getZ() - node1.getZ()) + node1.getZ()));
+} /* RElement::addValueCrossing */
+
+
 RInterpolatedElement RElement::createInterpolatedElement(double value, const std::vector<double> &nodeValues, const std::vector<RNode> &nodes, unsigned int elementID) const
 {
     if (RElement::getOrder(this->getType()) == 2)
@@ -1028,120 +1060,34 @@ RInterpolatedElement RElement::createInterpolatedElement(double value, const std
         }
         case R_ELEMENT_TRI1:
         {
-            const RNode &node1 = nodes[this->getNodeId(0)];
-            const RNode &node2 = nodes[this->getNodeId(1)];
-            const RNode &node3 = nodes[this->getNodeId(2)];
-
-            double dist = 0.0;
-            double ratio = 0.0;
-
-            dist = nodeValues[1] - nodeValues[0];
-            ratio = (dist != 0.0) ? (value - nodeValues[0]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
+            static const unsigned int edges[3][2] = {{0,1},{1,2},{2,0}};
+            for (const auto &edge : edges)
             {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node2.getX() - node1.getX()) + node1.getX(),
-                                                     ratio * (node2.getY() - node1.getY()) + node1.getY(),
-                                                     ratio * (node2.getZ() - node1.getZ()) + node1.getZ()));
+                this->addValueCrossing(value,nodeValues,nodes,elementID,edge[0],edge[1],iElement);
             }
 
-            dist = nodeValues[2] - nodeValues[1];
-            ratio = (dist != 0.0) ? (value - nodeValues[1]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
+            iElement.removeDuplicateNodes();
+            if (iElement.size() < 2)
             {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node3.getX() - node2.getX()) + node2.getX(),
-                                                     ratio * (node3.getY() - node2.getY()) + node2.getY(),
-                                                     ratio * (node3.getZ() - node2.getZ()) + node2.getZ()));
-            }
-
-            dist = nodeValues[0] - nodeValues[2];
-            ratio = (dist != 0.0) ? (value - nodeValues[2]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
-            {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node1.getX() - node3.getX()) + node3.getX(),
-                                                     ratio * (node1.getY() - node3.getY()) + node3.getY(),
-                                                     ratio * (node1.getZ() - node3.getZ()) + node3.getZ()));
+                // Value is only touched at a node.
+                iElement.clear();
             }
             break;
         }
         case R_ELEMENT_TETRA1:
         {
-            const RNode &node1 = nodes[this->getNodeId(0)];
-            const RNode &node2 = nodes[this->getNodeId(1)];
-            const RNode &node3 = nodes[this->getNodeId(2)];
-            const RNode &node4 = nodes[this->getNodeId(3)];
-
-            double dist = 0.0;
-            double ratio = 0.0;
-
-            // 1 - 2
-            dist = nodeValues[1] - nodeValues[0];
-            ratio = (dist != 0.0) ? (value - nodeValues[0]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
+            static const unsigned int edges[6][2] = {{0,1},{0,2},{0,3},{1,2},{1,3},{2,3}};
+            for (const auto &edge : edges)
             {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node2.getX() - node1.getX()) + node1.getX(),
-                                                     ratio * (node2.getY() - node1.getY()) + node1.getY(),
-                                                     ratio * (node2.getZ() - node1.getZ()) + node1.getZ()));
-            }
-
-            // 1 - 3
-            dist = nodeValues[2] - nodeValues[0];
-            ratio = (dist != 0.0) ? (value - nodeValues[0]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
-            {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node3.getX() - node1.getX()) + node1.getX(),
-                                                     ratio * (node3.getY() - node1.getY()) + node1.getY(),
-                                                     ratio * (node3.getZ() - node1.getZ()) + node1.getZ()));
-            }
-
-            // 1 - 4
-            dist = nodeValues[3] - nodeValues[0];
-            ratio = (dist != 0.0) ? (value - nodeValues[0]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
-            {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node4.getX() - node1.getX()) + node1.getX(),
-                                                     ratio * (node4.getY() - node1.getY()) + node1.getY(),
-                                                     ratio * (node4.getZ() - node1.getZ()) + node1.getZ()));
-            }
-
-            // 2 - 3
-            dist = nodeValues[2] - nodeValues[1];
-            ratio = (dist != 0.0) ? (value - nodeValues[1]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
-            {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node3.getX() - node2.getX()) + node2.getX(),
-                                                     ratio * (node3.getY() - node2.getY()) + node2.getY(),
-                                                     ratio * (node3.getZ() - node2.getZ()) + node2.getZ()));
-            }
-
-            // 2 - 4
-            ratio = (dist != 0.0) ? (value - nodeValues[1]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
-            {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node4.getX() - node2.getX()) + node2.getX(),
-                                                     ratio * (node4.getY() - node2.getY()) + node2.getY(),
-                                                     ratio * (node4.getZ() - node2.getZ()) + node2.getZ()));
-            }
-
-            // 3 - 4
-            dist = nodeValues[3] - nodeValues[2];
-            ratio = (dist != 0.0) ? (value - nodeValues[2]) / dist : 0.0;
-            if (ratio > 0.0 && ratio <= 1.0)
-            {
-                iElement.push_back(RInterpolatedNode(elementID,
-                                                     ratio * (node4.getX() - node3.getX()) + node3.getX(),
-                                                     ratio * (node4.getY() - node3.getY()) + node3.getY(),
-                                                     ratio * (node4.getZ() - node3.getZ()) + node3.getZ()));
+                this->addValueCrossing(value,nodeValues,nodes,elementID,edge[0],edge[1],iElement);
             }
 
             iElement.sortNodes();
+            if (iElement.size() < 3)
+            {
+                // Value is only touched at a node or along an edge.
+                iElement.clear();
+            }
             break;
         }
         default:

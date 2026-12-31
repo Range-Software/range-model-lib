@@ -1,8 +1,11 @@
 #include <QTest>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "rml_element.h"
+#include "rml_interpolated_element.h"
 #include "rml_model.h"
 
 //! Element of given type with consecutive node IDs.
@@ -42,7 +45,36 @@ private slots:
     void minAngle_data();
     void minAngle();
     void sliverElements();
+    void isoTetrahedronAllSplits();
+    void isoTetrahedronValueAtNodes();
+    void isoTetrahedronMesh_data();
+    void isoTetrahedronMesh();
+    void isoTriangleValueAtNodes();
 };
+
+//! Area of a flat interpolated element, and the area it would have if none of its corners were folded over.
+static void findIsoArea(const RInterpolatedElement &iElement, double &area, double &absoluteArea)
+{
+    RR3Vector sum(0.0,0.0,0.0);
+    absoluteArea = 0.0;
+    double cx, cy, cz;
+    iElement.findCenter(cx,cy,cz);
+    for (uint i=0;i<iElement.size();i++)
+    {
+        const RNode &n1 = iElement[i];
+        const RNode &n2 = iElement[(i+1)%iElement.size()];
+        const RR3Vector v1(n1.getX()-cx,n1.getY()-cy,n1.getZ()-cz);
+        const RR3Vector v2(n2.getX()-cx,n2.getY()-cy,n2.getZ()-cz);
+        RR3Vector c;
+        RR3Vector::cross(v1,v2,c);
+        for (uint j=0;j<3;j++)
+        {
+            sum[j] += 0.5*c[j];
+        }
+        absoluteArea += 0.5*std::sqrt(c[0]*c[0]+c[1]*c[1]+c[2]*c[2]);
+    }
+    area = std::sqrt(sum[0]*sum[0]+sum[1]*sum[1]+sum[2]*sum[2]);
+}
 
 //! Second order tetrahedron with corners of a first order one and with nodes in the middle of its edges.
 static RElement createTetrahedron2(std::vector<RNode> &nodes)
@@ -605,6 +637,176 @@ void TestElement::sliverElements()
     QCOMPARE(model.findSliverElements(0.0),QList<uint>({2}));
     QCOMPARE(model.findSliverElements(R_DEG_TO_RAD(59.9)),QList<uint>({1,2}));
     QCOMPARE(model.findSliverElements(R_DEG_TO_RAD(60.1)),QList<uint>({0,1,2}));
+}
+
+void TestElement::isoTetrahedronAllSplits()
+{
+    const std::vector<RNode> nodes = {RNode(0.1,0.0,0.2),RNode(3.0,0.3,0.0),RNode(0.4,2.0,0.1),RNode(0.2,0.5,4.0)};
+    const RElement element = createElement(R_ELEMENT_TETRA1);
+    const double value = 0.5;
+
+    // Every way in which a surface can separate the nodes. Values differ, so that edges can not be mistaken.
+    for (uint mask=0;mask<16;mask++)
+    {
+        std::vector<double> nodeValues(4);
+        uint nAbove = 0;
+        for (uint i=0;i<4;i++)
+        {
+            const bool above = mask & (1u << i);
+            nodeValues[i] = above ? 0.6 + 0.1*i : 0.4 - 0.1*i;
+            nAbove += above ? 1 : 0;
+        }
+        const RInterpolatedElement iElement = element.createInterpolatedElement(value,nodeValues,nodes,7);
+        const size_t expectedSize = (nAbove == 0 || nAbove == 4) ? 0 : (nAbove == 2 ? 4 : 3);
+        QVERIFY2(iElement.size() == expectedSize,qPrintable(QString("mask %1: %2 nodes").arg(mask).arg(iElement.size())));
+        for (const RInterpolatedNode &iNode : iElement)
+        {
+            QCOMPARE(iNode.getElementID(),7u);
+            QVERIFY2(std::fabs(element.interpolate(nodes,iNode,nodeValues) - value) < 1.0e-12,qPrintable(QString("mask %1").arg(mask)));
+        }
+        if (expectedSize > 0)
+        {
+            // Nodes go around the polygon.
+            double area, absoluteArea;
+            findIsoArea(iElement,area,absoluteArea);
+            QVERIFY(area > 0.0);
+            QVERIFY2(std::fabs(area - absoluteArea) < 1.0e-12,qPrintable(QString("mask %1").arg(mask)));
+        }
+    }
+}
+
+void TestElement::isoTetrahedronValueAtNodes()
+{
+    const std::vector<RNode> nodes = {RNode(0.0,0.0,0.0),RNode(1.0,0.0,0.0),RNode(0.0,1.0,0.0),RNode(0.0,0.0,1.0)};
+    const RElement element = createElement(R_ELEMENT_TETRA1);
+
+    // Value at nodes, in units of distance from the searched value, and number of nodes of the surface.
+    const std::vector<std::pair<std::array<double,4>,size_t>> cases =
+    {
+        {{ 0.0,-1.0, 1.0, 2.0},3}, // Through a node
+        {{ 0.0, 0.0,-1.0, 1.0},3}, // Through an edge
+        {{ 0.0, 0.0, 0.0,-1.0},3}, // Side, element is below
+        {{ 0.0, 0.0, 0.0, 1.0},0}, // Side, element is above and leaves it to the other one
+        {{ 0.0,-1.0,-2.0,-3.0},0}, // Touches a node
+        {{ 0.0, 1.0, 2.0, 3.0},0},
+        {{ 0.0, 0.0,-1.0,-2.0},0}, // Touches an edge
+        {{ 0.0, 0.0, 1.0, 2.0},0},
+        {{ 0.0, 0.0, 0.0, 0.0},0}
+    };
+    for (size_t i=0;i<cases.size();i++)
+    {
+        // Result does not depend on order of nodes.
+        std::array<uint,4> order = {0,1,2,3};
+        do
+        {
+            std::vector<double> nodeValues(4);
+            for (uint j=0;j<4;j++)
+            {
+                nodeValues[j] = 5.0 + cases[i].first[order[j]];
+            }
+            const RInterpolatedElement iElement = element.createInterpolatedElement(5.0,nodeValues,nodes,0);
+            QVERIFY2(iElement.size() == cases[i].second,
+                     qPrintable(QString("case %1, order %2%3%4%5: %6 nodes").arg(i).arg(order[0]).arg(order[1]).arg(order[2]).arg(order[3]).arg(iElement.size())));
+        }
+        while (std::next_permutation(order.begin(),order.end()));
+    }
+}
+
+void TestElement::isoTetrahedronMesh_data()
+{
+    QTest::addColumn<double>("value");
+    QTest::newRow("between nodes") << 0.3;
+    QTest::newRow("at nodes") << 0.5;
+}
+
+void TestElement::isoTetrahedronMesh()
+{
+    QFETCH(double,value);
+
+    // Unit cube of 2x2x2 cells, each split to six tetrahedra. Surface x = value has to cover its section exactly once.
+    std::vector<RNode> nodes;
+    std::vector<double> x;
+    for (uint i=0;i<27;i++)
+    {
+        nodes.push_back(RNode(0.5*(i/9),0.5*((i/3)%3),0.5*(i%3)));
+        x.push_back(nodes.back().getX());
+    }
+    const uint steps[3] = {9,3,1};
+
+    std::array<uint,4> order = {0,1,2,3};
+    do
+    {
+        double totalArea = 0.0;
+        for (uint cell=0;cell<8;cell++)
+        {
+            std::array<uint,3> path = {0,1,2};
+            do
+            {
+                std::array<uint,4> ids;
+                ids[0] = 9*(cell/4) + 3*((cell/2)%2) + cell%2;
+                for (uint i=0;i<3;i++)
+                {
+                    ids[i+1] = ids[i] + steps[path[i]];
+                }
+                RElement element(R_ELEMENT_TETRA1);
+                std::vector<double> nodeValues(4);
+                for (uint i=0;i<4;i++)
+                {
+                    element.setNodeId(i,ids[order[i]]);
+                    nodeValues[i] = x[ids[order[i]]];
+                }
+                const RInterpolatedElement iElement = element.createInterpolatedElement(value,nodeValues,nodes,0);
+                for (const RInterpolatedNode &iNode : iElement)
+                {
+                    QVERIFY(std::fabs(iNode.getX() - value) < 1.0e-12);
+                }
+                double area, absoluteArea;
+                findIsoArea(iElement,area,absoluteArea);
+                QVERIFY(std::fabs(area - absoluteArea) < 1.0e-12);
+                totalArea += area;
+            }
+            while (std::next_permutation(path.begin(),path.end()));
+        }
+        QVERIFY2(std::fabs(totalArea - 1.0) < 1.0e-12,qPrintable(QString("area = %1").arg(totalArea)));
+    }
+    while (std::next_permutation(order.begin(),order.end()));
+}
+
+void TestElement::isoTriangleValueAtNodes()
+{
+    const std::vector<RNode> nodes = {RNode(0.0,0.0,0.0),RNode(1.0,0.0,0.0),RNode(0.0,1.0,0.0)};
+    const RElement element = createElement(R_ELEMENT_TRI1);
+
+    const std::vector<std::pair<std::array<double,3>,size_t>> cases =
+    {
+        {{-1.0, 1.0, 2.0},2},
+        {{-1.0,-2.0, 1.0},2},
+        {{ 0.0,-1.0, 1.0},2}, // Through a node
+        {{ 0.0, 0.0,-1.0},2}, // Edge, element is below
+        {{ 0.0, 0.0, 1.0},0}, // Edge, element is above and leaves it to the other one
+        {{ 0.0,-1.0,-2.0},0}, // Touches a node
+        {{ 0.0, 1.0, 2.0},0},
+        {{ 0.0, 0.0, 0.0},0}
+    };
+    for (size_t i=0;i<cases.size();i++)
+    {
+        std::array<uint,3> order = {0,1,2};
+        do
+        {
+            std::vector<double> nodeValues(3);
+            for (uint j=0;j<3;j++)
+            {
+                nodeValues[j] = 5.0 + cases[i].first[order[j]];
+            }
+            const RInterpolatedElement iElement = element.createInterpolatedElement(5.0,nodeValues,nodes,0);
+            QVERIFY2(iElement.size() == cases[i].second,qPrintable(QString("case %1: %2 nodes").arg(i).arg(iElement.size())));
+            for (const RInterpolatedNode &iNode : iElement)
+            {
+                QVERIFY(std::fabs(element.interpolate(nodes,iNode,nodeValues) - 5.0) < 1.0e-12);
+            }
+        }
+        while (std::next_permutation(order.begin(),order.end()));
+    }
 }
 
 QTEST_APPLESS_MAIN(TestElement)

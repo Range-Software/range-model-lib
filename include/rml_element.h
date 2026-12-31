@@ -413,6 +413,16 @@ class RElement
                                       const RRVector &volumes,
                                       RRVector &ratios ) const;
 
+        //! Add the point where given value lies on the edge between nodes at given positions.
+        //! A node with exactly the given value counts as above it.
+        void addValueCrossing ( double value,
+                                const std::vector <double> &nodeValues,
+                                const std::vector <RNode> &nodes,
+                                unsigned int elementID,
+                                unsigned int position1,
+                                unsigned int position2,
+                                RInterpolatedElement &iElement ) const;
+
         //! Check if given node is inside the element.
         bool isInsideBoundingBox( const std::vector <RNode> &nodes,
                                   const RNode &node ) const;
