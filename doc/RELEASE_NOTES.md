@@ -2,11 +2,22 @@
 
 ### Compatibility
 
-- File format version is raised to **1.5.1**. Stream lines are saved with their line width;
-  files of older versions are read as before
+- File format version is raised to **1.5.2**. Stream lines are saved with their line width and
+  problem setup with its fluid setup; files of older versions are read as before
+- View factor files have version **1.6.0**, separate from the version of model files. New
+  `RViewFactorMatrixHeader::getVersion()` returns the version of the file, as view factors of older
+  versions have to be computed again
+- Unit of `R_VARIABLE_HEAT_RADIATION` is `W/m^2` instead of `W`
 
 ### Improvements
 
+- **RFluidSetup** new class, returned by `RProblemSetup::getFluidSetup()`: turbulence model of
+  the fluid flow, `R_TURBULENCE_MODEL_NONE` (default), `R_TURBULENCE_MODEL_ZERO_EQUATION` or
+  `R_TURBULENCE_MODEL_K_EPSILON`, and turbulence intensity of the inflow
+- New variables `R_VARIABLE_TURBULENT_DISSIPATION_RATE`, `R_VARIABLE_TURBULENT_KINETIC_ENERGY`,
+  `R_VARIABLE_TURBULENT_VISCOSITY` and `R_VARIABLE_Y_PLUS`
+- **RMatrixSolverConf** has 200 inner iterations of GMRES by default instead of 10. Models saved
+  by older versions keep their number
 - **RStreamLine** new `getLineWidth()` and `setLineWidth()`: width of the drawn line in
   pixels, from 1 (default) to 16
 - **RModel** new `fromJson()` and `toJson()`: convert a model to a Json object and back.

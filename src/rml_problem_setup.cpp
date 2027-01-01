@@ -12,6 +12,7 @@ void RProblemSetup::_init(const RProblemSetup *pProblemSetup)
         this->acousticSetup = pProblemSetup->acousticSetup;
         this->particleSetup = pProblemSetup->particleSetup;
         this->stressSetup = pProblemSetup->stressSetup;
+        this->fluidSetup = pProblemSetup->fluidSetup;
     }
 }
 
@@ -137,6 +138,21 @@ void RProblemSetup::setStressSetup(const RStressSetup &stressSetup)
     this->stressSetup = stressSetup;
 }
 
+const RFluidSetup &RProblemSetup::getFluidSetup() const
+{
+    return this->fluidSetup;
+}
+
+RFluidSetup &RProblemSetup::getFluidSetup()
+{
+    return this->fluidSetup;
+}
+
+void RProblemSetup::setFluidSetup(const RFluidSetup &fluidSetup)
+{
+    this->fluidSetup = fluidSetup;
+}
+
 QString RProblemSetup::toString() const
 {
     return "{ Restart: " + QString(this->restart?"True":"False")
@@ -145,7 +161,8 @@ QString RProblemSetup::toString() const
             + ", Mesh setup: " + this->meshSetup.toString()
             + ", Acoustic setup: " + this->acousticSetup.toString()
             + ", Particle setup: " + this->particleSetup.toString()
-            + ", Stress setup: " + this->stressSetup.toString() + " }";
+            + ", Stress setup: " + this->stressSetup.toString()
+            + ", Fluid setup: " + this->fluidSetup.toString() + " }";
 }
 
 RProblemSetup RProblemSetup::fromJson(const QJsonObject &json)
@@ -159,6 +176,7 @@ RProblemSetup RProblemSetup::fromJson(const QJsonObject &json)
     RJson::readObject(json,"acousticSetup",problemSetup.acousticSetup);
     RJson::readObject(json,"particleSetup",problemSetup.particleSetup);
     RJson::readObject(json,"stressSetup",problemSetup.stressSetup);
+    RJson::readObject(json,"fluidSetup",problemSetup.fluidSetup);
 
     return problemSetup;
 }
@@ -174,6 +192,7 @@ QJsonObject RProblemSetup::toJson() const
     jObject["acousticSetup"] = this->acousticSetup.toJson();
     jObject["particleSetup"] = this->particleSetup.toJson();
     jObject["stressSetup"] = this->stressSetup.toJson();
+    jObject["fluidSetup"] = this->fluidSetup.toJson();
 
     return jObject;
 }

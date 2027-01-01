@@ -109,6 +109,8 @@ namespace
         model.getMonitoringPointManager().push_back(RMonitoringPoint(R_VARIABLE_TEMPERATURE,RR3Vector(1.0,2.0,3.0)));
         model.getProblemSetup().setRestart(true);
         model.getProblemSetup().getModalSetup().setMethod(R_MODAL_MULTIPLE_MODES);
+        model.getProblemSetup().getFluidSetup().setTurbulenceModel(R_TURBULENCE_MODEL_K_EPSILON);
+        model.getProblemSetup().getFluidSetup().setTurbulenceIntensity(0.08);
 
         RVariable variable(R_VARIABLE_TEMPERATURE,R_VARIABLE_APPLY_NODE);
         variable.resize(1,model.getNNodes());

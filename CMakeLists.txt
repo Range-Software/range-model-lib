@@ -48,6 +48,7 @@ qt_add_library(range-model-lib
         src/rml_monitoring_point.cpp
         src/rml_monitoring_point_manager.cpp
         src/rml_node.cpp
+        src/rml_fluid_setup.cpp
         src/rml_particle_setup.cpp
         src/rml_patch.cpp
         src/rml_patch_book.cpp
@@ -130,6 +131,7 @@ qt_add_library(range-model-lib
         include/rml_monitoring_point.h
         include/rml_monitoring_point_manager.h
         include/rml_node.h
+        include/rml_fluid_setup.h
         include/rml_particle_setup.h
         include/rml_patch.h
         include/rml_patch_book.h
@@ -176,7 +178,7 @@ target_compile_definitions(range-model-lib
     PRIVATE
         FILE_MAJOR_VERSION=1
         FILE_MINOR_VERSION=5
-        FILE_RELEASE_VERSION=1
+        FILE_RELEASE_VERSION=2
 )
 
 # Include directories

@@ -46,7 +46,9 @@ RMatrixSolverConf::RMatrixSolverConf(RMatrixSolverType type)
         }
         case GMRES:
         {
-            nInnerIterations = 10;
+            // Restarts throw away what was learned about the matrix. Ten iterations are
+            // not enough for most flow problems, which then end with a wrong solution.
+            nInnerIterations = 200;
             nOuterIterations = 10;
             break;
         }

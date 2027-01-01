@@ -125,6 +125,11 @@ void TestModelAscii::roundTrip_data()
         model.addIso(iso);
         model.addIso(iso);
     });
+    QTest::newRow("turbulence model") << ModelChange([](RModel &model)
+    {
+        model.getProblemSetup().getFluidSetup().setTurbulenceModel(R_TURBULENCE_MODEL_K_EPSILON);
+        model.getProblemSetup().getFluidSetup().setTurbulenceIntensity(0.08);
+    });
     QTest::newRow("view factor file with a space") << ModelChange([](RModel &model)
     {
         model.getProblemSetup().getRadiationSetup().setViewFactorMatrixFile("/my models/view factors.vfm");

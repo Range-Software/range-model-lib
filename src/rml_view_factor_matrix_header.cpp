@@ -1,11 +1,13 @@
 #include "rml_view_factor_matrix_header.h"
 #include "rml_radiation_setup.h"
+#include "rml_view_factor_matrix.h"
 
 
 void RViewFactorMatrixHeader::_init(const RViewFactorMatrixHeader *pViewFactorMatrixHeader)
 {
     if (pViewFactorMatrixHeader)
     {
+        this->version = pViewFactorMatrixHeader->version;
         this->patchInput = pViewFactorMatrixHeader->patchInput;
         this->hemicubeResolution = pViewFactorMatrixHeader->hemicubeResolution;
         this->nElements = pViewFactorMatrixHeader->nElements;
@@ -13,7 +15,8 @@ void RViewFactorMatrixHeader::_init(const RViewFactorMatrixHeader *pViewFactorMa
 }
 
 RViewFactorMatrixHeader::RViewFactorMatrixHeader()
-    : hemicubeResolution(R_RADIATION_RESOLUTION_MEDIUM)
+    : version(RViewFactorMatrix::version)
+    , hemicubeResolution(R_RADIATION_RESOLUTION_MEDIUM)
     , nElements(0)
 {
     this->_init();
@@ -62,6 +65,16 @@ bool RViewFactorMatrixHeader::operator ==(const RViewFactorMatrixHeader &viewFac
 bool RViewFactorMatrixHeader::operator !=(const RViewFactorMatrixHeader &viewFactorMatrixHeader)
 {
     return !this->operator ==(viewFactorMatrixHeader);
+}
+
+const RVersion &RViewFactorMatrixHeader::getVersion(void) const
+{
+    return this->version;
+}
+
+void RViewFactorMatrixHeader::setVersion(const RVersion &version)
+{
+    this->version = version;
 }
 
 const std::vector<RPatchInput> &RViewFactorMatrixHeader::getPatchInput(void) const

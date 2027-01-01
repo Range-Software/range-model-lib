@@ -4,6 +4,7 @@
 #include <QJsonObject>
 
 #include "rml_acoustic_setup.h"
+#include "rml_fluid_setup.h"
 #include "rml_mesh_setup.h"
 #include "rml_modal_setup.h"
 #include "rml_particle_setup.h"
@@ -29,6 +30,8 @@ class RProblemSetup
         RParticleSetup particleSetup;
         //! Stress setup.
         RStressSetup stressSetup;
+        //! Fluid setup.
+        RFluidSetup fluidSetup;
 
     private:
 
@@ -108,6 +111,15 @@ class RProblemSetup
 
         //! Set stress setup.
         void setStressSetup(const RStressSetup &stressSetup);
+
+        //! Get const reference to fluid setup.
+        const RFluidSetup &getFluidSetup(void) const;
+
+        //! Get reference to fluid setup.
+        RFluidSetup &getFluidSetup(void);
+
+        //! Set fluid setup.
+        void setFluidSetup(const RFluidSetup &fluidSetup);
 
         //! Convert to printable string.
         QString toString() const;

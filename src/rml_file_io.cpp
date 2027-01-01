@@ -4263,6 +4263,92 @@ void RFileIO::writeBinary(RSaveFile &outFile, const RStressSetup &stressSetup)
 
 
 /*********************************************************************
+ *  RTurbulenceModel                                                 *
+ *********************************************************************/
+
+void RFileIO::readAscii(RFile &inFile, RTurbulenceModel &turbulenceModel)
+{
+    int iValue;
+    inFile.getTextStream() >> iValue;
+    if (inFile.getTextStream().status() != QTextStream::Ok)
+    {
+        throw RError(RError::Type::ReadFile,R_ERROR_REF, "Failed to read RTurbulenceModel value.");
+    }
+    turbulenceModel = RTurbulenceModel(iValue);
+} /* RFileIO::readAscii */
+
+
+void RFileIO::readBinary(RFile &inFile, RTurbulenceModel &turbulenceModel)
+{
+    inFile.read((char*)&turbulenceModel,sizeof(RTurbulenceModel));
+    if (inFile.error() != RFile::NoError)
+    {
+        throw RError(RError::Type::ReadFile,R_ERROR_REF,"Failed to read RTurbulenceModel value.");
+    }
+} /* RFileIO::readBinary */
+
+
+void RFileIO::writeAscii(RSaveFile &outFile, const RTurbulenceModel &turbulenceModel, bool addNewLine)
+{
+    if (!addNewLine)
+    {
+        outFile.getTextStream() << int(turbulenceModel);
+    }
+    else
+    {
+        outFile.getTextStream() << int(turbulenceModel) << RConstants::endl;
+    }
+    if (outFile.getTextStream().status() != QTextStream::Ok)
+    {
+        throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write RTurbulenceModel value.");
+    }
+} /* RFileIO::writeAscii */
+
+
+void RFileIO::writeBinary(RSaveFile &outFile, const RTurbulenceModel &turbulenceModel)
+{
+    outFile.write((char*)&turbulenceModel,sizeof(RTurbulenceModel));
+    if (outFile.error() != RFile::NoError)
+    {
+        throw RError(RError::Type::WriteFile,R_ERROR_REF,"Failed to write RTurbulenceModel value.");
+    }
+} /* RFileIO::writeBinary */
+
+
+/*********************************************************************
+ *  RFluidSetup                                                      *
+ *********************************************************************/
+
+void RFileIO::readAscii(RFile &inFile, RFluidSetup &fluidSetup)
+{
+    RFileIO::readAscii(inFile,fluidSetup.turbulenceModel);
+    RFileIO::readAscii(inFile,fluidSetup.turbulenceIntensity);
+}
+
+void RFileIO::readBinary(RFile &inFile, RFluidSetup &fluidSetup)
+{
+    RFileIO::readBinary(inFile,fluidSetup.turbulenceModel);
+    RFileIO::readBinary(inFile,fluidSetup.turbulenceIntensity);
+}
+
+void RFileIO::writeAscii(RSaveFile &outFile, const RFluidSetup &fluidSetup, bool addNewLine)
+{
+    RFileIO::writeAscii(outFile,fluidSetup.turbulenceModel,addNewLine);
+    if (!addNewLine)
+    {
+        RFileIO::writeAscii(outFile,' ',false);
+    }
+    RFileIO::writeAscii(outFile,fluidSetup.turbulenceIntensity,addNewLine);
+}
+
+void RFileIO::writeBinary(RSaveFile &outFile, const RFluidSetup &fluidSetup)
+{
+    RFileIO::writeBinary(outFile,fluidSetup.turbulenceModel);
+    RFileIO::writeBinary(outFile,fluidSetup.turbulenceIntensity);
+}
+
+
+/*********************************************************************
  *  RTimeSolver                                                      *
  *********************************************************************/
 
@@ -4735,6 +4821,10 @@ void RFileIO::readAscii(RFile &inFile, RProblemSetup &problemSetup)
     {
         RFileIO::readAscii(inFile,problemSetup.stressSetup);
     }
+    if (inFile.getVersion() > RVersion(1,5,1))
+    {
+        RFileIO::readAscii(inFile,problemSetup.fluidSetup);
+    }
 }
 
 void RFileIO::readBinary(RFile &inFile, RProblemSetup &problemSetup)
@@ -4757,6 +4847,10 @@ void RFileIO::readBinary(RFile &inFile, RProblemSetup &problemSetup)
     if (inFile.getVersion() > RVersion(1,3,2))
     {
         RFileIO::readBinary(inFile,problemSetup.stressSetup);
+    }
+    if (inFile.getVersion() > RVersion(1,5,1))
+    {
+        RFileIO::readBinary(inFile,problemSetup.fluidSetup);
     }
 }
 
@@ -4793,6 +4887,11 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RProblemSetup &problemSetup, 
         RFileIO::writeAscii(outFile,' ',false);
     }
     RFileIO::writeAscii(outFile,problemSetup.stressSetup,addNewLine);
+    if (!addNewLine)
+    {
+        RFileIO::writeAscii(outFile,' ',false);
+    }
+    RFileIO::writeAscii(outFile,problemSetup.fluidSetup,addNewLine);
 }
 
 void RFileIO::writeBinary(RSaveFile &outFile, const RProblemSetup &problemSetup)
@@ -4804,6 +4903,7 @@ void RFileIO::writeBinary(RSaveFile &outFile, const RProblemSetup &problemSetup)
     RFileIO::writeBinary(outFile,problemSetup.acousticSetup);
     RFileIO::writeBinary(outFile,problemSetup.particleSetup);
     RFileIO::writeBinary(outFile,problemSetup.stressSetup);
+    RFileIO::writeBinary(outFile,problemSetup.fluidSetup);
 }
 
 

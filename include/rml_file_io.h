@@ -23,6 +23,7 @@
 #include "rml_material.h"
 #include "rml_mesh_setup.h"
 #include "rml_modal_setup.h"
+#include "rml_fluid_setup.h"
 #include "rml_particle_setup.h"
 #include "rml_stress_setup.h"
 #include "rml_model_data.h"
@@ -894,6 +895,28 @@ class RFileIO
         static void writeAscii(RSaveFile &outFile, const RStressTransientType &stressTransientType, bool addNewLine = true);
         //! Write RStressTransientType.
         static void writeBinary(RSaveFile &outFile, const RStressTransientType &stressTransientType);
+
+        // RTurbulenceModel
+
+        //! Read RTurbulenceModel.
+        static void readAscii(RFile &inFile, RTurbulenceModel &turbulenceModel);
+        //! Read RTurbulenceModel.
+        static void readBinary(RFile &inFile, RTurbulenceModel &turbulenceModel);
+        //! Write RTurbulenceModel.
+        static void writeAscii(RSaveFile &outFile, const RTurbulenceModel &turbulenceModel, bool addNewLine = true);
+        //! Write RTurbulenceModel.
+        static void writeBinary(RSaveFile &outFile, const RTurbulenceModel &turbulenceModel);
+
+        // RFluidSetup
+
+        //! Read RFluidSetup.
+        static void readAscii(RFile &inFile, RFluidSetup &fluidSetup);
+        //! Read RFluidSetup.
+        static void readBinary(RFile &inFile, RFluidSetup &fluidSetup);
+        //! Write RFluidSetup.
+        static void writeAscii(RSaveFile &outFile, const RFluidSetup &fluidSetup, bool addNewLine = true);
+        //! Write RFluidSetup.
+        static void writeBinary(RSaveFile &outFile, const RFluidSetup &fluidSetup);
 
         // RAcousticAnalysisType
 

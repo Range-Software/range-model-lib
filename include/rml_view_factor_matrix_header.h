@@ -3,6 +3,8 @@
 
 #include <vector>
 
+#include <rbl_version.h>
+
 #include "rml_patch_input.h"
 
 class RViewFactorMatrixHeader
@@ -10,6 +12,8 @@ class RViewFactorMatrixHeader
 
     protected:
 
+        //! Version of the file from which the header was read.
+        RVersion version;
         //! Patch input.
         std::vector<RPatchInput> patchInput;
         //! Hemicube resolution.
@@ -44,6 +48,13 @@ class RViewFactorMatrixHeader
 
         //! Allow RFileIO to access private members.
         friend class RFileIO;
+
+        //! Return version of the file from which the header was read.
+        //! It is the current version if it was not read from a file.
+        const RVersion &getVersion(void) const;
+
+        //! Set version of the file from which the header was read.
+        void setVersion(const RVersion &version);
 
         //! Return const reference to patch input.
         const std::vector<RPatchInput> &getPatchInput(void) const;

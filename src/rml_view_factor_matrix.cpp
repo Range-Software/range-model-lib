@@ -3,7 +3,9 @@
 #include "rml_file_io.h"
 
 
-const RVersion RViewFactorMatrix::version = RVersion(FILE_MAJOR_VERSION,FILE_MINOR_VERSION,FILE_RELEASE_VERSION);
+// It is raised also when view factors are computed differently, as files of older versions have to be
+// computed again. It is therefore not the version of model files.
+const RVersion RViewFactorMatrix::version = RVersion(1,6,0);
 
 void RViewFactorMatrix::_init(const RViewFactorMatrix *pViewFactorMatrix)
 {
@@ -295,6 +297,7 @@ QString RViewFactorMatrix::readAscii(const QString &fileName)
     file.setVersion(fileHeader.getVersion());
 
     RFileIO::readAscii(file,this->header);
+    this->header.setVersion(fileHeader.getVersion());
     RFileIO::readAscii(file,this->patchBook);
 
     uint nRows = 0;
@@ -344,6 +347,7 @@ QString RViewFactorMatrix::readBinary(const QString &fileName)
     file.setVersion(fileHeader.getVersion());
 
     RFileIO::readBinary(file,this->header);
+    this->header.setVersion(fileHeader.getVersion());
     RFileIO::readBinary(file,this->patchBook);
 
     uint nRows = 0;
@@ -450,6 +454,7 @@ QString RViewFactorMatrix::readAsciiHeader(const QString &fileName, RViewFactorM
     file.setVersion(fileHeader.getVersion());
 
     RFileIO::readAscii(file,header);
+    header.setVersion(fileHeader.getVersion());
 
     file.close();
 
@@ -490,6 +495,7 @@ QString RViewFactorMatrix::readBinaryHeader(const QString &fileName, RViewFactor
     file.setVersion(fileHeader.getVersion());
 
     RFileIO::readBinary(file,header);
+    header.setVersion(fileHeader.getVersion());
 
     file.close();
 
