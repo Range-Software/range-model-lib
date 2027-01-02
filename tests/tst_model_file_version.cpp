@@ -30,6 +30,8 @@ private slots:
     void fileWithoutSupportReactions_data();
     void fileWithoutSupportReactions();
     void clearingResultsClearsSupportReactions();
+    void fluidSetupWithoutInterfaceTracking_data();
+    void fluidSetupWithoutInterfaceTracking();
 
 private:
 
@@ -410,6 +412,62 @@ void TestModelFileVersion::clearingResultsClearsSupportReactions()
     model.removeAllVariables();
     QVERIFY(model.getSupportReactions().empty());
     QCOMPARE(model.getAppliedLoad().length(), 0.0);
+}
+
+void TestModelFileVersion::fluidSetupWithoutInterfaceTracking_data()
+{
+    QTest::addColumn<bool>("binary");
+
+    QTest::newRow("binary") << true;
+    QTest::newRow("ascii") << false;
+}
+
+//! Files of version 1.5.2 end fluid setup with turbulence intensity.
+void TestModelFileVersion::fluidSetupWithoutInterfaceTracking()
+{
+    QFETCH(bool, binary);
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString fileName = dir.filePath("setup");
+
+    RSaveFile outFile(fileName,binary ? RSaveFile::BINARY : RSaveFile::ASCII);
+    QVERIFY(outFile.open(binary ? QIODevice::WriteOnly : (QIODevice::WriteOnly | QIODevice::Text)));
+    if (binary)
+    {
+        RFileIO::writeBinary(outFile,R_TURBULENCE_MODEL_K_EPSILON);
+        RFileIO::writeBinary(outFile,0.08);
+        RFileIO::writeBinary(outFile,uint(7));
+    }
+    else
+    {
+        RFileIO::writeAscii(outFile,R_TURBULENCE_MODEL_K_EPSILON);
+        RFileIO::writeAscii(outFile,0.08);
+        RFileIO::writeAscii(outFile,uint(7));
+    }
+    QVERIFY(outFile.commit());
+
+    RFile inFile(fileName,binary ? RFile::BINARY : RFile::ASCII);
+    QVERIFY(inFile.open(binary ? QIODevice::ReadOnly : (QIODevice::ReadOnly | QIODevice::Text)));
+    inFile.setVersion(RVersion(1,5,2));
+
+    RFluidSetup fluidSetup;
+    uint next = 0;
+    if (binary)
+    {
+        RFileIO::readBinary(inFile,fluidSetup);
+        RFileIO::readBinary(inFile,next);
+    }
+    else
+    {
+        RFileIO::readAscii(inFile,fluidSetup);
+        RFileIO::readAscii(inFile,next);
+    }
+
+    QCOMPARE(fluidSetup.getTurbulenceModel(), R_TURBULENCE_MODEL_K_EPSILON);
+    QCOMPARE(fluidSetup.getTurbulenceIntensity(), 0.08);
+    QCOMPARE(fluidSetup.getInterfaceTracking(), false);
+    QCOMPARE(next, 7u);
 }
 
 QTEST_GUILESS_MAIN(TestModelFileVersion)

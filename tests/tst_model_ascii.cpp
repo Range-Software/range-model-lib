@@ -129,6 +129,7 @@ void TestModelAscii::roundTrip_data()
     {
         model.getProblemSetup().getFluidSetup().setTurbulenceModel(R_TURBULENCE_MODEL_K_EPSILON);
         model.getProblemSetup().getFluidSetup().setTurbulenceIntensity(0.08);
+        model.getProblemSetup().getFluidSetup().setInterfaceTracking(true);
     });
     QTest::newRow("view factor file with a space") << ModelChange([](RModel &model)
     {

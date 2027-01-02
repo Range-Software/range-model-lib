@@ -18,12 +18,14 @@ void RFluidSetup::_init(const RFluidSetup *pFluidSetup)
     {
         this->turbulenceModel = pFluidSetup->turbulenceModel;
         this->turbulenceIntensity = pFluidSetup->turbulenceIntensity;
+        this->interfaceTracking = pFluidSetup->interfaceTracking;
     }
 }
 
 RFluidSetup::RFluidSetup(void)
     : turbulenceModel(R_TURBULENCE_MODEL_NONE)
     , turbulenceIntensity(RFluidSetup::defaultTurbulenceIntensity)
+    , interfaceTracking(false)
 {
     this->_init();
 }
@@ -71,10 +73,21 @@ bool RFluidSetup::turbulenceIntensityIsValid(double turbulenceIntensity)
     return (turbulenceIntensity >= 0.0 && turbulenceIntensity <= 1.0);
 }
 
+bool RFluidSetup::getInterfaceTracking(void) const
+{
+    return this->interfaceTracking;
+}
+
+void RFluidSetup::setInterfaceTracking(bool interfaceTracking)
+{
+    this->interfaceTracking = interfaceTracking;
+}
+
 QString RFluidSetup::toString() const
 {
     return "{ Turbulence model: " + RFluidSetup::getTurbulenceModelName(this->turbulenceModel)
-            + ", Turbulence intensity: " + QString::number(this->turbulenceIntensity) + " }";
+            + ", Turbulence intensity: " + QString::number(this->turbulenceIntensity)
+            + ", Interface tracking: " + (this->interfaceTracking ? "true" : "false") + " }";
 }
 
 const QString &RFluidSetup::getTurbulenceModelName(RTurbulenceModel turbulenceModel)
@@ -97,6 +110,8 @@ RFluidSetup RFluidSetup::fromJson(const QJsonObject &json)
         fluidSetup.turbulenceIntensity = value;
     }
 
+    RJson::read(json,"interfaceTracking",fluidSetup.interfaceTracking);
+
     return fluidSetup;
 }
 
@@ -106,6 +121,7 @@ QJsonObject RFluidSetup::toJson() const
 
     jObject["turbulenceModel"] = int(this->turbulenceModel);
     jObject["turbulenceIntensity"] = this->turbulenceIntensity;
+    jObject["interfaceTracking"] = this->interfaceTracking;
 
     return jObject;
 }

@@ -138,7 +138,7 @@ const RVariableDesc variableDesc [R_VARIABLE_N_TYPES] =
     { "var-velocity_x"                   , "Velocity in X direction",                   "m/s",        0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_NONE },
     { "var-velocity_y"                   , "Velocity in Y direction",                   "m/s",        0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_NONE },
     { "var-velocity_z"                   , "Velocity in Z direction",                   "m/s",        0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_NONE },
-    { "var-vof"                          , "Volume of fraction",                        "%",          0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_FLUID },
+    { "var-vof"                          , "Volume fraction",                           "%",          0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_FLUID },
     { "var-volume_flow_rate"             , "Volumetric flow rate",                      "m^3/s",      0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_FLUID },
     { "var-wave_displacement"            , "Wave displacement",                         "N/A",        0.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_WAVE },
     { "var-weight"                       , "Weight",                                    "kg",         1.0,     R_VARIABLE_DATA_DOUBLE,  R_PROBLEM_NONE },

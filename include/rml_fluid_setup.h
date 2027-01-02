@@ -39,6 +39,8 @@ class RFluidSetup
         //! Turbulence intensity of the inflow, velocity fluctuation divided by
         //! inflow velocity. Used by k-epsilon model.
         double turbulenceIntensity;
+        //! Track interface between two fluids.
+        bool interfaceTracking;
 
     private:
 
@@ -73,6 +75,14 @@ class RFluidSetup
 
         //! Return true if turbulence intensity is from 0 to 1.
         static bool turbulenceIntensityIsValid(double turbulenceIntensity);
+
+        //! Return true if interface between two fluids is tracked.
+        bool getInterfaceTracking(void) const;
+
+        //! Set tracking of interface between two fluids. The fluids are found from
+        //! materials of volumes, which say where each of them is at the beginning.
+        //! Flow has to be transient and laminar.
+        void setInterfaceTracking(bool interfaceTracking);
 
         //! Convert to printable string.
         QString toString() const;

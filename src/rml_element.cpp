@@ -739,9 +739,11 @@ bool RElement::findVolume(const std::vector<RNode> &nodes, double &volume) const
         const RNode &n3 = nodes[this->getNodeId(2)];
         const RNode &n4 = nodes[this->getNodeId(3)];
         volume = RTetrahedron::findVolume(n1,n2,n3,n4);
+        return true;
     }
 
-    return true;
+    // Wedge and hexahedron are not implemented.
+    return false;
 } /* RElement::findVolume */
 
 

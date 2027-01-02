@@ -2,7 +2,7 @@
 
 ### Compatibility
 
-- File format version is raised to **1.5.2**. Stream lines are saved with their line width and
+- File format version is raised to **1.5.3**. Stream lines are saved with their line width and
   problem setup with its fluid setup; files of older versions are read as before
 - View factor files have version **1.6.0**, separate from the version of model files. New
   `RViewFactorMatrixHeader::getVersion()` returns the version of the file, as view factors of older
@@ -13,7 +13,9 @@
 
 - **RFluidSetup** new class, returned by `RProblemSetup::getFluidSetup()`: turbulence model of
   the fluid flow, `R_TURBULENCE_MODEL_NONE` (default), `R_TURBULENCE_MODEL_ZERO_EQUATION` or
-  `R_TURBULENCE_MODEL_K_EPSILON`, and turbulence intensity of the inflow
+  `R_TURBULENCE_MODEL_K_EPSILON`, turbulence intensity of the inflow, and tracking of the interface
+  between two fluids, which is off by default
+- `R_VARIABLE_VOF` is named *Volume fraction* and belongs to computed variables of fluid flow
 - New variables `R_VARIABLE_TURBULENT_DISSIPATION_RATE`, `R_VARIABLE_TURBULENT_KINETIC_ENERGY`,
   `R_VARIABLE_TURBULENT_VISCOSITY` and `R_VARIABLE_Y_PLUS`
 - **RMatrixSolverConf** has 200 inner iterations of GMRES by default instead of 10. Models saved
@@ -85,6 +87,8 @@
   - a node with exactly the searched value counts as above it. A side or an edge with this
     value is returned only for the element below it, and elements touched only at a node or
     along an edge of a tetrahedron are empty
+- `RElement::findVolume()` returned true for `R_ELEMENT_WEDGE1` and `R_ELEMENT_HEXA1` without
+  finding the volume. It returns false, as these elements are not implemented
 
 ---
 

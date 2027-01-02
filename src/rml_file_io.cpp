@@ -4323,12 +4323,20 @@ void RFileIO::readAscii(RFile &inFile, RFluidSetup &fluidSetup)
 {
     RFileIO::readAscii(inFile,fluidSetup.turbulenceModel);
     RFileIO::readAscii(inFile,fluidSetup.turbulenceIntensity);
+    if (inFile.getVersion() > RVersion(1,5,2))
+    {
+        RFileIO::readAscii(inFile,fluidSetup.interfaceTracking);
+    }
 }
 
 void RFileIO::readBinary(RFile &inFile, RFluidSetup &fluidSetup)
 {
     RFileIO::readBinary(inFile,fluidSetup.turbulenceModel);
     RFileIO::readBinary(inFile,fluidSetup.turbulenceIntensity);
+    if (inFile.getVersion() > RVersion(1,5,2))
+    {
+        RFileIO::readBinary(inFile,fluidSetup.interfaceTracking);
+    }
 }
 
 void RFileIO::writeAscii(RSaveFile &outFile, const RFluidSetup &fluidSetup, bool addNewLine)
@@ -4339,12 +4347,18 @@ void RFileIO::writeAscii(RSaveFile &outFile, const RFluidSetup &fluidSetup, bool
         RFileIO::writeAscii(outFile,' ',false);
     }
     RFileIO::writeAscii(outFile,fluidSetup.turbulenceIntensity,addNewLine);
+    if (!addNewLine)
+    {
+        RFileIO::writeAscii(outFile,' ',false);
+    }
+    RFileIO::writeAscii(outFile,fluidSetup.interfaceTracking,addNewLine);
 }
 
 void RFileIO::writeBinary(RSaveFile &outFile, const RFluidSetup &fluidSetup)
 {
     RFileIO::writeBinary(outFile,fluidSetup.turbulenceModel);
     RFileIO::writeBinary(outFile,fluidSetup.turbulenceIntensity);
+    RFileIO::writeBinary(outFile,fluidSetup.interfaceTracking);
 }
 
 

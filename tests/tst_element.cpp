@@ -34,6 +34,7 @@ private slots:
     void interpolateTriangle();
     void interpolateTetrahedron();
     void secondOrderTypes();
+    void volumeOfUnsupportedTypes();
     void secondOrderShapeFunctions_data();
     void secondOrderShapeFunctions();
     void secondOrderMassVectors();
@@ -243,6 +244,27 @@ void TestElement::secondOrderTypes()
     // Types which were there before keep their values.
     QCOMPARE(int(R_ELEMENT_TETRA1), 10);
     QCOMPARE(int(R_ELEMENT_HEXA1), 12);
+}
+
+void TestElement::volumeOfUnsupportedTypes()
+{
+    std::vector<RNode> nodes;
+    for (uint i=0;i<8;i++)
+    {
+        nodes.push_back(RNode(double(i%2),double((i/2)%2),double(i/4)));
+    }
+    for (RElementType type : {R_ELEMENT_WEDGE1,R_ELEMENT_HEXA1})
+    {
+        RElement element(type);
+        for (uint i=0;i<element.size();i++)
+        {
+            element.setNodeId(i,i);
+        }
+        double volume = -1.0;
+        QVERIFY(!element.findVolume(nodes,volume));
+        QCOMPARE(volume,-1.0);
+        QCOMPARE(RElement::getNIntegrationPoints(type),0u);
+    }
 }
 
 void TestElement::secondOrderShapeFunctions_data()

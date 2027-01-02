@@ -178,7 +178,7 @@ target_compile_definitions(range-model-lib
     PRIVATE
         FILE_MAJOR_VERSION=1
         FILE_MINOR_VERSION=5
-        FILE_RELEASE_VERSION=2
+        FILE_RELEASE_VERSION=3
 )
 
 # Include directories
