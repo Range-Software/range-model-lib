@@ -50,6 +50,7 @@ const RBoundaryConditionDesc boundaryConditionDesc [] =
     { "bc-temperature", "Temperature", false, true, true, true, true, true, false, R_PROBLEM_HEAT | R_PROBLEM_FLUID_HEAT },
     { "bc-velocity", "Velocity", false, false, true, true, true, false, false, R_PROBLEM_ACOUSTICS },
     { "bc-velocity_potential", "Velocity potential", false, true, true, true, true, false, false, R_PROBLEM_ACOUSTICS },
+    { "bc-volume_fraction", "Volume fraction (inflow)", false, true, false, false, true, false, false, R_PROBLEM_FLUID },
     { "bc-wall", "Wall", false, true, true, true, true, false, false, R_PROBLEM_FLUID },
     { "bc-wall_frictionless", "Wall (frictionless)", false, true, true, true, true, false, false, R_PROBLEM_FLUID },
     { "bc-wave_displacement", "Wave displacement", false, true, true, true, true, true, false, R_PROBLEM_WAVE },
@@ -306,12 +307,17 @@ std::vector<RBoundaryConditionType> RBoundaryCondition::getConflictTypes(RProble
 {
     std::vector<RBoundaryConditionType> bcTypes;
 
-    bcTypes = RBoundaryCondition::getTypes(problemTypeMask,bcType);
-    for (unsigned int i=0;i<bcTypes.size();i++)
+    // It says which fluid enters through an opening given by another condition.
+    if (bcType == R_BOUNDARY_CONDITION_VOLUME_FRACTION)
     {
-        if (bcTypes[i] == bcType)
+        return bcTypes;
+    }
+
+    for (RBoundaryConditionType type : RBoundaryCondition::getTypes(problemTypeMask,bcType))
+    {
+        if (type != bcType && type != R_BOUNDARY_CONDITION_VOLUME_FRACTION)
         {
-            bcTypes.erase(bcTypes.begin() + i);
+            bcTypes.push_back(type);
         }
     }
 
@@ -451,6 +457,9 @@ std::vector<RVariableType> RBoundaryCondition::getDefaultComponents
             break;
         case R_BOUNDARY_CONDITION_VELOCITY_POTENTIAL:
             componentTypes.push_back (R_VARIABLE_POTENTIAL);
+            break;
+        case R_BOUNDARY_CONDITION_VOLUME_FRACTION:
+            componentTypes.push_back (R_VARIABLE_VOF);
             break;
         case R_BOUNDARY_CONDITION_WALL:
             break;

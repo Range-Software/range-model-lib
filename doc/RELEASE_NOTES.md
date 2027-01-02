@@ -16,6 +16,10 @@
   `R_TURBULENCE_MODEL_K_EPSILON`, turbulence intensity of the inflow, and tracking of the interface
   between two fluids, which is off by default
 - `R_VARIABLE_VOF` is named *Volume fraction* and belongs to computed variables of fluid flow
+- **RBoundaryCondition** new type `R_BOUNDARY_CONDITION_VOLUME_FRACTION`, *Volume fraction (inflow)*, says
+  which of two fluids enters through a surface. It is used together with the condition which
+  lets the fluid in, so `getConflictTypes()` does not include it. Added unit test
+  `tst_boundary_condition`
 - New variables `R_VARIABLE_TURBULENT_DISSIPATION_RATE`, `R_VARIABLE_TURBULENT_KINETIC_ENERGY`,
   `R_VARIABLE_TURBULENT_VISCOSITY` and `R_VARIABLE_Y_PLUS`
 - **RMatrixSolverConf** has 200 inner iterations of GMRES by default instead of 10. Models saved
